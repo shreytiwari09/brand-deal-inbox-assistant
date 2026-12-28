@@ -94,12 +94,13 @@ def test_withdrawn_fee_removed():
 
 
 @pytest.mark.parametrize("newer", [
-    fee(50000, "up to 50k", status="ambiguous"),
+    fee(None, "fee is negotiable", status="ambiguous"),
     fee(50000).model_copy(update={"check_this": True}),
 ])
-def test_unclear_fee_does_not_replace_clear_one(newer):
+def test_unproven_fee_does_not_replace_clear_one(newer):
     deal = group([read("1", offer(fee=fee(30000))), read("2", offer(fee=newer), day=11)], FakeClient())[0]
     assert deal.terms["fee"].value.amount == 30000
+    assert "fee_update" in deal.terms
 
 
 def test_unclear_fee_shown_when_it_is_all_we_have():

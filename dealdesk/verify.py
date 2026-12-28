@@ -8,7 +8,7 @@ import re
 from datetime import date, timedelta
 
 from dealdesk.loading import split_quoted
-from dealdesk.models import DealFacts, Email, EmailFacts, Fact, Fee
+from dealdesk.models import DealFacts, Deliverable, Email, EmailFacts, Fact, Fee, RuleHit, Suspicion
 
 UNITS = {
     "k": 1_000, "thousand": 1_000,
@@ -19,12 +19,15 @@ UNIT = r"(?:\s*(k|thousand|lakhs?|lacs?|l|crores?|cr)\b)?"
 NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
 CURRENCY = r"(?:₹|rs\.?|inr|\$|usd)?\s*"
 AMOUNT = re.compile(
-    rf"(?<![\d.]){NUMBER}{UNIT}(?:\s*(?:-|to|and)\s*{CURRENCY}{NUMBER}{UNIT})?",
+    rf"(?<!\d)(?<!\d\.){NUMBER}{UNIT}(?:\s*(?:-|to|and)\s*{CURRENCY}{NUMBER}{UNIT})?",
     re.IGNORECASE,
 )
 VAGUE_AMOUNT = re.compile(
     r"\b(?:up\s?to|between|starting (?:at|from)|around|approx\w*|roughly)\b\D{0,8}\d",
     re.IGNORECASE,
+)
+RAISED_OFFER = re.compile(  # "We can go up to 48k now" is a clear new offer.
+    r"\b(?:go|stretch|increase|raise|move|extend)\w*(?:\s+\w+){0,2}?\s+(?:up\s?)?to\b", re.IGNORECASE
 )
 SMALLEST_FEE = 100  # Below this, a number is more likely a count or a day.
 
@@ -33,9 +36,11 @@ WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 MONTH = rf"({'|'.join(MONTHS)})[a-z]*\.?"
 DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
 DAY_RANGE = rf"(?:{DAY}\s*(?:-|to|and)\s*)?{DAY}"
-YEAR = r"(?:,?\s*(\d{4}))?"
-DAY_MONTH = re.compile(rf"\b{DAY_RANGE}\s*(?:of\s+)?{MONTH}\b{YEAR}", re.IGNORECASE)
-MONTH_DAY = re.compile(rf"\b{MONTH}\s*{DAY_RANGE}\b{YEAR}", re.IGNORECASE)
+YEAR = r"(?:[-,\s]*(\d{4}))?"
+DAY_MONTH = re.compile(rf"\b{DAY_RANGE}[\s-]*(?:of\s+)?{MONTH}\b{YEAR}", re.IGNORECASE)
+MONTH_DAY = re.compile(rf"\b{MONTH}[\s-]*{DAY_RANGE}\b{YEAR}", re.IGNORECASE)
+DAY_ONLY = re.compile(r"\bthe (\d{1,2})(?:st|nd|rd|th)\b")
+MONTH_END = re.compile(rf"\bend of (?:the |this )?(?:month|{MONTH})\b")
 ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 NUMERIC_DATE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?\b")
 
@@ -89,7 +94,7 @@ def _is_vague(quote: str) -> bool:
         len(group) == 2 and min(group) >= SMALLEST_FEE and not re.search(r"\band\b", quote, re.I)
         for group in _amount_groups(quote)
     )
-    return is_range or bool(VAGUE_AMOUNT.search(quote))
+    return is_range or bool(VAGUE_AMOUNT.search(quote) and not RAISED_OFFER.search(quote))
 
 
 def _currency_matches(fee: Fee) -> bool:
@@ -173,6 +178,16 @@ def check_date(iso: str, quote: str, received: date) -> bool:
         days = {"hour": math.ceil(count / 24), "day": count, "week": count * 7}.get(unit)
         if days is not None and claimed == received + timedelta(days=days):
             return True
+    day_only = DAY_ONLY.search(text)
+    if day_only:
+        return claimed.day == int(day_only[1]) and 0 <= days_ahead <= 31
+    month_end = MONTH_END.search(text)
+    if month_end:
+        month = MONTHS.index(month_end[1]) + 1 if month_end[1] else received.month
+        is_last_day = (claimed + timedelta(days=1)).day == 1
+        return is_last_day and claimed.month == month and 0 <= days_ahead < 365
+    if "weekend" in text:
+        return claimed.weekday() >= 5 and 0 <= days_ahead <= 14
     if "tomorrow" in text:
         return days_ahead == 1
     if re.search(r"\b(?:today|tonight)\b", text):
@@ -202,11 +217,66 @@ def _check_usage(deal: DealFacts) -> str | None:
     if deal.usage_perpetual and not FOREVER.search(quote):
         fact.check_this = True
         return "usage_rights: quote does not say the use is unlimited"
-    if deal.usage_months is not None:
+    if deal.usage_months == 0:
+        if not re.search(r"\b(?:no|not|without|nahi)\b", quote):
+            fact.check_this = True
+            return "usage_rights: quote does not say there is no ad use"
+    elif deal.usage_months is not None:
         if not any(abs(length - deal.usage_months) < 0.2 for length in parse_months(quote)):
             fact.check_this = True
             return "usage_rights: length does not match its quote"
     return None
+
+
+WORK_WORDS = {
+    "instagram_reel": r"reels?|रील",
+    "instagram_story": r"stor(?:y|ies)|स्टोरी",
+    "youtube_integration": r"integrat\w*|mention|segment|video|youtube|वीडियो",
+    "youtube_dedicated_video": r"video|youtube|वीडियो",
+    "other": r"[^\W\d]+",
+}
+VAGUE_COUNT = re.compile(r"\b(?:some|few|several|multiple|many|couple)\b")
+
+
+def _count_is_proven(item: Deliverable) -> bool:
+    quote, work = _plain(item.quote), WORK_WORDS[item.format]
+    if item.count < 1 or VAGUE_COUNT.search(quote):
+        return False
+    if item.format == "other":
+        return True
+    counts = [
+        int(n) if n.isdigit() else NUMBER_WORDS[n]
+        for n in re.findall(
+            rf"(?<![\d,.₹$])\b(\d{{1,2}}|{'|'.join(NUMBER_WORDS)})(?:\s*x\s+|\s+|(?={work}))"
+            rf"(?:(?:[^\W\d]|\d+-)[\w-]*\s+){{0,3}}?(?:{work})", quote)
+    ]
+    return item.count in (counts or [1]) or item.count == sum(counts)
+
+
+def _check_work(deal: DealFacts, text: str) -> list[str]:
+    problems, proven = [], []
+    for item in deal.deliverables:
+        if not quote_found(item.quote, text):
+            problems.append("deliverables: quote is not in the email")
+        elif not re.search(WORK_WORDS[item.format], _plain(item.quote)):
+            problems.append("deliverables: quote does not name the work")
+        else:
+            if not _count_is_proven(item):
+                item.check_this = True
+                problems.append("deliverables: count does not match its quote")
+            proven.append(item)
+    deal.deliverables = proven
+    return problems
+
+
+def _mark_unproven(items: list[RuleHit] | list[Suspicion], text: str, name: str) -> list[str]:
+    """Keep a warning even if its quote is wrong: dropping it could hide a real risk."""
+    problems = []
+    for item in items:
+        if not quote_found(item.quote, text):
+            item.check_this, item.quote = True, ""
+            problems.append(f"{name}: quote is not in the email")
+    return problems
 
 
 def _check_deal(deal: DealFacts, text: str, received: date) -> list[str]:
@@ -222,11 +292,9 @@ def _check_deal(deal: DealFacts, text: str, received: date) -> list[str]:
                 fact.check_this = True
                 problems.append(f"{name}: date does not match its quote")
     problems.append(_check_usage(deal))
-    for name in ("deliverables", "rule_hits", "exclusivity_hits"):
-        items = getattr(deal, name)
-        proven = [item for item in items if quote_found(item.quote, text)]
-        problems += [f"{name}: quote is not in the email"] * (len(items) - len(proven))
-        setattr(deal, name, proven)
+    problems += _check_work(deal, text)
+    problems += _mark_unproven(deal.rule_hits, text, "rule_hits")
+    problems += _mark_unproven(deal.exclusivity_hits, text, "exclusivity_hits")
     return [problem for problem in problems if problem]
 
 
@@ -246,9 +314,7 @@ def verify(facts: EmailFacts, email: Email) -> tuple[EmailFacts, list[str]]:
         problems += _check_deal(deal, f"{header}\n{new_text}", received)
 
     everything = f"{header}\n{email.body}"
-    proven = [s for s in checked.suspicions if quote_found(s.quote, everything)]
-    problems += ["suspicions: quote is not in the email"] * (len(checked.suspicions) - len(proven))
-    checked.suspicions = proven
+    problems += _mark_unproven(checked.suspicions, everything, "suspicions")
     if not quote_found(checked.reason_quote, everything):
         checked.reason_quote = None
     return checked, problems

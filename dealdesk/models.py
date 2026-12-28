@@ -1,9 +1,11 @@
 """Data types shared by every step."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class Email(BaseModel):
@@ -14,6 +16,16 @@ class Email(BaseModel):
     subject: str
     body: str
     received_at: datetime
+
+    @field_validator("subject", "body", mode="before")
+    @classmethod
+    def _missing_text_is_empty(cls, value: Any) -> Any:
+        return "" if value is None else value
+
+    @field_validator("received_at")
+    @classmethod
+    def _assume_indian_time(cls, value: datetime) -> datetime:
+        return value if value.tzinfo else value.replace(tzinfo=IST)
 
 
 class Exclusivity(BaseModel):
@@ -72,6 +84,7 @@ class Deliverable(BaseModel):
     format: DeliverableFormat
     count: int
     quote: str
+    check_this: bool = False
 
 
 class RuleHit(BaseModel):
@@ -79,6 +92,7 @@ class RuleHit(BaseModel):
 
     index: int
     quote: str
+    check_this: bool = False
 
 
 class DealFacts(BaseModel):
@@ -121,6 +135,7 @@ SuspicionKind = Literal[
 class Suspicion(BaseModel):
     kind: SuspicionKind
     quote: str
+    check_this: bool = False
 
 
 class EmailFacts(BaseModel):

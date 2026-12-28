@@ -5,6 +5,7 @@ import json
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.loading import PrivateDataError, assert_masked, mask, split_quoted
 from dealdesk.models import Email, EmailFacts, Profile
+from dealdesk.trust import HARD
 from dealdesk.verify import verify
 
 SYSTEM = """You read one email sent to a content creator and report what it says.
@@ -28,7 +29,7 @@ DEAL FIELDS
 - fee: what the creator would be paid. Never put here money the creator is asked to pay. amount is a full number ("40k" is 40000, "1.5 lakh" is 150000). basis is "per_item" if the fee is for each post, else "total". For a range use the higher number and status "ambiguous".
 - payment_type: "cash", "gifting" (only free products or services), "mixed", or "not_stated".
 - reply_by, deliver_by, post_on: value as YYYY-MM-DD. Work out relative dates from received_on.
-- usage_rights: the brand's right to reuse the content, such as in paid ads. usage_months is its length in months; usage_perpetual is true only if the email says it has no end.
+- usage_rights: the brand's right to reuse the content, such as in paid ads. usage_months is its length in months; usage_perpetual is true only if the email says it has no end. If the email says there will be no ad use, usage_months is 0.
 - niche_fit: does the product fit the creator's niche?
 - rule_hits: content_rules this offer breaks, by index. exclusivity_hits: current_exclusivity entries whose category this product competes in, by index. The creator's existing partner is not its own competitor. Ignore dates; they are checked separately.
 
@@ -73,6 +74,24 @@ def _payload(email: Email, profile: Profile, problems: list[str]) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1)
 
 
+def _keep_warnings(chosen: EmailFacts, other: EmailFacts) -> EmailFacts:
+    """A second answer may fix a date, but it must not lose a warning from the first."""
+    serious = {*HARD, "asks_for_payment"}
+    for warning in other.suspicions:
+        same = [s for s in chosen.suspicions if s.kind == warning.kind]
+        if not warning.check_this and all(s.check_this for s in same):
+            chosen.suspicions = [s for s in chosen.suspicions if s.kind != warning.kind] + [warning]
+        elif not same and warning.kind in serious:
+            chosen.suspicions.append(warning)
+    if len(chosen.deals) == len(other.deals):
+        for deal, earlier in zip(chosen.deals, other.deals):
+            for name in ("rule_hits", "exclusivity_hits"):
+                hits = {hit.index: hit for hit in getattr(earlier, name) if not hit.check_this}
+                kept = [hit for hit in getattr(deal, name) if hit.index not in hits]
+                setattr(deal, name, kept + list(hits.values()))
+    return chosen
+
+
 def read_email(
     email: Email, profile: Profile, client: ModelClient, own_phone: str | None
 ) -> tuple[EmailFacts | None, list[str]]:
@@ -97,5 +116,6 @@ def read_email(
         except ModelError:
             return facts, problems
         if len(second_problems) < len(problems):
-            return second_facts, second_problems
+            return _keep_warnings(second_facts, facts), second_problems
+        return _keep_warnings(facts, second_facts), problems
     return facts, problems

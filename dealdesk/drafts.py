@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.models import Category, Check, Deal, NextStep, Profile, Term
-from dealdesk.rules import expected_rate, inr, missing_details, passed_deadline
+from dealdesk.rules import inr, missing_details, passed_deadline, rate_for
 from dealdesk.verify import parse_amounts
 
 MAX_WORDS = 120
@@ -27,8 +27,11 @@ Write only the middle of the email: no greeting, no sign-off, no name.
 LINK = re.compile(r"https?:|www\.|\b[\w-]+\.(?:com|in|co|net|org|io|app|me|ly|example)\b", re.IGNORECASE)
 PHONE = re.compile(r"\+?\d(?:[\s-]?\d){9,}")
 COMMITMENT = re.compile(
-    r"\bi(?:'ll| will)? (?:accept|agree|confirm)\b|\bwe have a deal\b|\bit'?s a deal\b|\bconfirmed\b"
-    r"|\bcount me in\b|\bi'?m in\b|\blet'?s (?:go ahead|do it)\b|\bi(?:'ll| will) (?:post|create|deliver|sign|pay)\b",
+    r"\b(?:i|we|happy to|glad to|pleased to)\b(?:(?!\byou\b)[^.?!]){0,25}"
+    r"\b(?:accept|agree|confirm|proceed|go ahead|move forward|sign)\b"
+    r"|\blet'?s (?:go|do|proceed|move|start)\b|\b(?:have|it'?s) a deal\b|\bconfirmed\b|\bcount me in\b"
+    r"|\bi(?:'m| am) in(?=[.!,]|$)"
+    r"|\bi(?:'ll| will) (?:make|create|post|deliver|film|shoot|pay|start|do)\b",
     re.IGNORECASE,
 )
 MONEY = re.compile(r"(?:₹|\brs\.?|\binr|\$|\busd)\s*\d[\d,.]*\s*(?:k|lakhs?|l|cr)?\b|\b\d[\d,.]*\s*(?:k|lakhs?)\b|\b\d[\d,]{3,}\b", re.IGNORECASE)
@@ -42,6 +45,8 @@ QUESTIONS = {
     "the exact pay": "the exact fee",
     "how long they can use your content": "how long you would use the content, including in paid ads",
     "when the content is due": "the posting date",
+    "exactly how many posts they want": "exactly how many posts you need",
+    "the latest terms": "the latest terms in one message",
 }
 
 
@@ -53,13 +58,9 @@ def _text(terms: dict[str, Term], name: str, limit: int = 60) -> str | None:
     """A name from the email, only if it looks like a plain name."""
     term = terms.get(name)
     value = term.value if term and not term.check_this else None
-    if not isinstance(value, str) or len(value) > limit or LINK.search(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > limit or LINK.search(value):
         return None
     return value if re.fullmatch(r"[\w\s&'.+-]+", value) else None
-
-
-def _rate(terms: dict[str, Term], profile: Profile) -> int | None:
-    return expected_rate(terms["deliverables"].value, profile) if "deliverables" in terms else None
 
 
 def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -> list[str]:
@@ -67,7 +68,7 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
     failed = {check.name for check in checks if check.result == "fail"}
     codes = {flag.code for flag in deal.trust.flags}
     missing = [QUESTIONS[item] for item in missing_details(deal.terms)]
-    rate = _rate(deal.terms, profile)
+    rate = rate_for(deal.terms, profile)
 
     if step == "accept":
         return ["Thanks for the offer. I'm interested.",
@@ -97,7 +98,7 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
             points.append("I'd like to talk through the fee and dates before deciding.")
     if missing:
         points.append(f"Could you tell me {_join(missing)}?")
-    if deal.trust.level == "check_first":
+    if codes & {"free_email_sender", "domain_mismatch"}:
         points.append("Could you also confirm this from your official company email address?")
     if len(points) == 1:
         points.append("Could you send the full terms in writing so I can review them?")
@@ -106,6 +107,14 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
 
 def _join(items: list[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _commits(text: str) -> bool:
+    """True if a sentence commits the creator. "Before I accept..." does not."""
+    return any(
+        COMMITMENT.search(sentence) and not re.search(r"\b(?:before|whether|until|once)\b", sentence, re.IGNORECASE)
+        for sentence in re.split(r"(?<=[.?!])\s+", text)
+    )
 
 
 def draft_problems(text: str, terms: dict[str, Term], step: NextStep, profile: Profile) -> list[str]:
@@ -118,14 +127,14 @@ def draft_problems(text: str, terms: dict[str, Term], step: NextStep, profile: P
         problems.append("contains a link")
     if "@" in text or PHONE.search(text):
         problems.append("contains contact or payment details")
-    if COMMITMENT.search(text):
+    if _commits(text):
         problems.append("commits the creator to something")
 
     allowed = set()
     fee = terms.get("fee")
     if fee and fee.value.amount is not None and not fee.check_this:
         allowed.add(fee.value.amount)
-    if step == "negotiate" and (rate := _rate(terms, profile)):
+    if step == "negotiate" and (rate := rate_for(terms, profile)):
         allowed.add(rate)
     for money in MONEY.findall(PHONE.sub(" ", text)):
         if not YEAR.fullmatch(money) and not set(parse_amounts(money)) <= allowed:

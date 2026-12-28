@@ -7,7 +7,7 @@ from datetime import date
 
 from dealdesk.models import Profile, Term
 from dealdesk.pipeline import DealResult, Result
-from dealdesk.rules import inr
+from dealdesk.rules import inr, newer_unclear
 
 WIDTH = 88
 INDENT = " " * 7
@@ -27,6 +27,10 @@ TRUST = {
 STEPS = {
     "accept": "Accept, if you like it", "negotiate": "Negotiate", "ask_for_details": "Ask for details",
     "decline": "Decline politely", "ignore": "Ignore", "report": "Report it. Don't click, sign in or pay",
+}
+TERM_NAMES = {
+    "fee": "the pay", "deliverables": "the work", "usage_rights": "how they can use your content",
+    "reply_by": "the reply date", "deliver_by": "the due date", "post_on": "the posting date",
 }
 MARKS = {"fail": "✗", "not_stated": "?"}
 JOINERS = {"\u200c", "\u200d"}  # Needed to write some Hindi letters.
@@ -76,14 +80,15 @@ def _pay(terms: dict[str, Term]) -> str:
 def _work(terms: dict[str, Term]) -> str:
     if "deliverables" not in terms:
         return "work not stated"
-    return " + ".join(
+    text = " + ".join(
         f"{item.count} {FORMATS[item.format][item.count != 1]}" for item in terms["deliverables"].value)
+    return f"{text} (check this)" if terms["deliverables"].check_this else text
 
 
 def _title(result: DealResult, subjects: dict[str, str]) -> str:
     brand = result.deal.terms.get("brand")
     if brand and brand.value:
-        return _short(brand.value, 60)
+        return _short(brand.value, 60) + (" (check this)" if brand.check_this else "")
     return f'"{_short(subjects[result.deal.email_ids[0]], 60)}"'
 
 
@@ -100,6 +105,10 @@ def _card(result: DealResult, subjects: dict[str, str], titles: dict[str, str]) 
     lines = _wrap("", " · ".join(headline), "  ")
     if len(deal.email_ids) > 1:
         lines.append(f"{INDENT}{len(deal.email_ids)} emails, latest terms shown")
+
+    for name, term in newer_unclear(deal.terms).items():
+        said = f': "{_short(term.quote)}"' if term.quote and not term.check_this else ""
+        lines += _wrap(f"{INDENT}! ", f"A newer email may change {TERM_NAMES[name]}{said}. Please check it", INDENT + "  ")
 
     if result.category != "spam":
         lines.append(f"TRUST  {TRUST[deal.trust.level]}")

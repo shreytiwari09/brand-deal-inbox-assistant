@@ -20,6 +20,8 @@ FREE_EMAIL = {
     "gmail", "googlemail", "yahoo", "ymail", "outlook", "hotmail", "live", "icloud",
     "proton", "protonmail", "rediffmail", "aol", "gmx", "zohomail",
 }
+# Common, harmless additions. "official" and "careers" are left out because scammers like them.
+NEUTRAL_WORDS = {"india", "media", "digital", "agency", "lifestyle", "group", "global", "studio", "studios", "hq"}
 SHARED_ENDINGS = {"co", "com", "net", "org", "gov", "ac", "edu"}  # as in ".co.in"
 
 # Letters from other alphabets that look like Latin ones.
@@ -31,6 +33,7 @@ HARD = {
     "suspicious_file": ("suspicious_file", "Wants you to open a program or locked file"),
     "overpayment": ("asks_for_payment", "Asks you to send money back or pass it on"),
 }
+PAYMENT = ("asks_for_payment", "Wants you to pay")  # Hard only if the sender is doubtful.
 SOFT = {
     "sensitive_info_request": ("sensitive_info_request", "Asks for ID or bank details"),
     "pressure": ("pressure", "Pushes you to decide quickly"),
@@ -65,10 +68,13 @@ def _letters(text: str) -> str:
     return re.sub(r"[\W_]", "", text.casefold())
 
 
+def _without_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def _skeleton(text: str) -> str:
     """Make characters that look the same become the same."""
-    text = unicodedata.normalize("NFKD", _letters(text).translate(FOREIGN_LETTERS))
-    text = "".join(c for c in text if not unicodedata.combining(c))
+    text = _without_accents(_letters(text).translate(FOREIGN_LETTERS))
     for lookalike, real in (("rn", "m"), ("vv", "w"), ("0", "o"), ("1", "l"), ("i", "l")):
         text = text.replace(lookalike, real)
     return text
@@ -77,7 +83,8 @@ def _skeleton(text: str) -> str:
 def is_lookalike(label: str, brand: str) -> bool:
     """True if the domain only looks like the brand, such as "rnicrosoft"."""
     name, real = _letters(label), _letters(brand)
-    if len(real) < 3 or name.startswith(real):
+    # "nestle" is a normal way to write Nestlé, but "mícrosoft" is not Microsoft.
+    if len(real) < 3 or name.startswith((real, _without_accents(real))):
         return False
     return _skeleton(name).startswith(_skeleton(real))
 
@@ -86,7 +93,11 @@ def _belongs_to(label: str, name: str) -> bool:
     """Does the domain equal the name, or its first words ("glow" for "Glow Tech")?"""
     words = re.findall(r"[^\W_]+", name.casefold())
     beginnings = {"".join(words[:n]) for n in range(1, len(words) + 1)}
-    return _letters(label) in beginnings
+    beginnings |= {_without_accents(beginning) for beginning in beginnings}
+    site = _letters(label)
+    whole = "".join(words)
+    return site in beginnings or any(
+        site == form + extra for form in (whole, _without_accents(whole)) for extra in NEUTRAL_WORDS)
 
 
 def _names(facts: EmailFacts, field: str) -> list[str]:
@@ -110,8 +121,10 @@ def assess(
     notes: list[str] = []
 
     # Also compare with every word in the message, so this works even when the
-    # model reports no brand.
-    words = re.findall(r"[^\W\d_]{4,}", message)
+    # model reports no brand. Short words need a swapped digit or foreign letter,
+    # because "come" and "cornetto" would otherwise look alike.
+    odd_letters = bool(re.search(r"[01]|[^\x00-\x7f]", label))
+    words = [w for w in re.findall(r"[^\W\d_]+", message) if len(w) >= (4 if odd_letters else 6)]
     copied = next((n for n in brands + agencies + words if is_lookalike(label, n)), None)
     from_brand = any(_belongs_to(label, brand) for brand in brands)
     from_agency = (registered_domain(email.sender) in known_agencies
@@ -132,14 +145,18 @@ def assess(
     identity_doubtful = not (from_brand or from_agency) or copied is not None
 
     for suspicion in facts.suspicions:
-        if suspicion.kind in HARD:
+        if suspicion.check_this:
+            code, reason = {**HARD, **SOFT, "asks_for_payment": PAYMENT}[suspicion.kind]
+            soft.append(Flag(code=code, reason=f"May be a warning sign, please check: {reason.lower()}"))
+        elif suspicion.kind in HARD:
             code, reason = HARD[suspicion.kind]
             hard.append(Flag(code=code, reason=reason, quote=suspicion.quote))
         elif suspicion.kind in SOFT:
             code, reason = SOFT[suspicion.kind]
             soft.append(Flag(code=code, reason=reason, quote=suspicion.quote))
         else:
-            flag = Flag(code="asks_for_payment", reason="Wants you to pay", quote=suspicion.quote)
+            code, reason = PAYMENT
+            flag = Flag(code=code, reason=reason, quote=suspicion.quote)
             (hard if identity_doubtful else soft).append(flag)
 
     if fee_ratio is not None and fee_ratio > UNUSUALLY_HIGH_FEE:

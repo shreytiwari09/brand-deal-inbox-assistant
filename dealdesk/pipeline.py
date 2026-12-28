@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from dealdesk.deals import group, terms_at
+from dealdesk.deals import group, lowest_trust, terms_at
 from dealdesk.drafts import draft_reply
 from dealdesk.llm import CallUsage, ModelClient
 from dealdesk.models import (
@@ -59,21 +59,36 @@ class Result(BaseModel):
     usage: list[CallUsage]
 
 
-def _must_pay(trust: Trust | None) -> bool:
-    return any(flag.code == "asks_for_payment" for flag in trust.flags) if trust else False
+def _must_pay(trust: Trust) -> bool:
+    return any(flag.code == "asks_for_payment" and flag.quote for flag in trust.flags)
 
 
-def _email_category(read: ReadEmail, deal: Deal, profile: Profile) -> Category:
-    terms = terms_at(deal, read.email.id)
-    return categorise(read, terms, match_checks(terms, profile, _must_pay(read.trust)))
+def _category(read: ReadEmail, trust: Trust, terms: dict[str, Term], profile: Profile) -> Category:
+    if any(flag.code == "suspected_scam" and flag.quote for flag in trust.flags):
+        return "scam_or_phishing"
+    checks = match_checks(terms, profile, _must_pay(trust))
+    return categorise(read.model_copy(update={"trust": trust}), terms, checks)
 
 
-def _email_flags(read: ReadEmail, deal: Deal, profile: Profile) -> set[str]:
+def _email_category(read: dict[str, ReadEmail], id: str, deal: Deal, profile: Profile) -> Category:
+    """Judge an email together with the earlier emails in its deal, not later ones."""
+    trust = read[id].trust
+    if trust is None:
+        return "needs_more_info"
+    if trust.level == "dont_reply":
+        return "scam_or_phishing"
+    for earlier in deal.email_ids[: deal.email_ids.index(id)]:
+        if read[earlier].trust:
+            trust = lowest_trust(trust, read[earlier].trust)
+    return _category(read[id], trust, terms_at(deal, id), profile)
+
+
+def _email_flags(read: dict[str, ReadEmail], id: str, deal: Deal, profile: Profile) -> set[str]:
     """The flags as they stood when this email arrived."""
-    trust = read.trust or Trust()
-    then = deal.model_copy(update={"terms": terms_at(deal, read.email.id), "trust": trust})
+    trust = read[id].trust or Trust()
+    then = deal.model_copy(update={"terms": terms_at(deal, id), "trust": trust})
     checks = match_checks(then.terms, profile, _must_pay(trust))
-    return {flag.code for flag in flags(then, checks, profile, _email_category(read, deal, profile))}
+    return {flag.code for flag in flags(then, checks, profile, _email_category(read, id, deal, profile))}
 
 
 def _next_deadline(terms: dict[str, Term], today: date) -> date | None:
@@ -96,9 +111,8 @@ def _section(category: Category, trust: Trust, step: NextStep) -> Section:
 def _decide(deal: Deal, read: dict[str, ReadEmail], profile: Profile, client: ModelClient) -> DealResult:
     checks = match_checks(deal.terms, profile, _must_pay(deal.trust))
     unread = all(read[id].facts is None for id in deal.email_ids)
-    category = _email_category(read[deal.email_ids[-1]], deal, profile)
-    if deal.trust.level == "dont_reply":
-        category = "scam_or_phishing"
+    # Every email in the deal counts, so a polite follow-up can't hide an earlier warning.
+    category = _category(read[deal.email_ids[-1]], deal.trust, deal.terms, profile)
     step, your_call = next_step(category, deal.trust, checks, deal.terms, profile)
     return DealResult(
         deal=deal, category=category, checks=checks, flags=flags(deal, checks, profile, category),
@@ -139,14 +153,14 @@ def run(
     emails = []
     for item in read:
         own = [deal for deal in deals if item.email.id in deal.email_ids]
-        categories = [_email_category(item, deal, profile) for deal in own]
+        categories = [_email_category(by_id, item.email.id, deal, profile) for deal in own]
         emails.append(EmailResult(
             id=item.email.id, sender=item.email.sender, subject=item.email.subject,
             category=min(categories, key=CATEGORY_ORDER.index),
             reason=item.facts.reason if item.facts else "Could not be read",
             deal_ids=[deal.id for deal in own], problems=item.problems,
             trust=item.trust.level if item.trust else None, facts=item.facts,
-            flags=sorted(set().union(*(_email_flags(item, deal, profile) for deal in own))),
+            flags=sorted(set().union(*(_email_flags(by_id, item.email.id, deal, profile) for deal in own))),
         ))
     results.sort(key=lambda r: _order(r, profile.today))
     return Result(mode=mode, deals=results, emails=emails, usage=sorted(client.usage, key=lambda u: u.label))

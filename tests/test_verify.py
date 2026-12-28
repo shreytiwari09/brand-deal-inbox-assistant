@@ -89,10 +89,10 @@ def test_wrong_date_marked():
     assert deal.post_on.check_this
 
 
-def test_invented_suspicion_dropped():
+def test_suspicion_with_wrong_quote_is_marked_not_dropped():
     facts = make_facts(suspicions=[Suspicion(kind="pressure", quote="act now or lose it")])
     checked, problems = verify(facts, make_email("Hello"))
-    assert checked.suspicions == []
+    assert [(s.check_this, s.quote) for s in checked.suspicions] == [(True, "")]
     assert len(problems) == 1
 
 
@@ -102,13 +102,14 @@ def test_suspicion_in_older_text_kept():
     assert len(verify(facts, make_email(body))[0].suspicions) == 1
 
 
-def test_unproven_deliverable_and_rule_hit_dropped():
+def test_unproven_deliverable_dropped_but_rule_hit_marked():
     deal, problems = verified_deal(
         "Hello",
         deliverables=[Deliverable(format="instagram_reel", count=1, quote="one reel")],
         rule_hits=[RuleHit(index=0, quote="betting app")],
     )
-    assert (deal.deliverables, deal.rule_hits) == ([], [])
+    assert deal.deliverables == []
+    assert [hit.check_this for hit in deal.rule_hits] == [True]
     assert len(problems) == 2
 
 

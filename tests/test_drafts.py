@@ -108,6 +108,7 @@ def test_missing_saved_answer_is_not_hidden():
         write(FakeClient(MissingResponse("d")))
 
 
+FREE_MAIL = Trust(level="check_first", flags=[Flag(code="free_email_sender", reason="free")])
 PAY = Trust(level="check_first", flags=[Flag(code="asks_for_payment", reason="pay")])
 
 
@@ -118,7 +119,7 @@ PAY = Trust(level="check_first", flags=[Flag(code="asks_for_payment", reason="pa
     ("deal_offer", Trust(), {"reply_by": "2026-11-01"}, "passed"),
     ("deal_offer", Trust(), {"deliverables": work(other=1)}, "fee"),
     ("needs_more_info", Trust(), {"brand": None}, "which brand"),
-    ("deal_offer", Trust(level="check_first"), {}, "official company email"),
+    ("deal_offer", FREE_MAIL, {}, "official company email"),
     ("not_a_fit", Trust(), {"rule_hits": [RuleHit(index=0, quote="b")]}, "kind of content"),
     ("not_a_fit", PAY, {}, "don't pay"),
     ("not_a_fit", Trust(), {"exclusivity_hits": [RuleHit(index=0, quote="b")]}, "existing commitment"),

@@ -16,6 +16,8 @@ from dealdesk.trust import FREE_EMAIL, domain_label, registered_domain
 
 MAX_CANDIDATES = 5
 COMPANY_WORDS = {"india", "pvt", "private", "ltd", "limited", "inc", "llp", "llc", "official", "global"}
+CAMPAIGN_WORDS = {"campaign", "launch", "collab", "collaboration", "the", "our"}
+MATERIAL_TERMS = {"fee", "deliverables", "reply_by", "deliver_by", "post_on", "usage_rights"}
 LEVELS = ["dont_reply", "check_first", "no_warning"]  # lowest trust first
 
 MATCH_SYSTEM = """You decide whether a new message is about one of the listed deals.
@@ -40,6 +42,18 @@ def _name(term: Term | Fact | None) -> str:
     return company_name(term.value) if term and term.value and not term.check_this else ""
 
 
+def _words(term: Term | Fact | None, ignore: set[str]) -> set[str]:
+    if term is None or not term.value or term.check_this:
+        return set()
+    words = set(re.findall(r"[^\W_]+", term.value.casefold()))
+    return words - ignore or words
+
+
+def _overlap(first: set[str], second: set[str]) -> bool:
+    """True if one name contains the other, such as "boAt" and "boAt Lifestyle"."""
+    return bool(first and second) and (first <= second or second <= first)
+
+
 def _sender(read: ReadEmail) -> str:
     """Who is writing: the company domain, or the full address for free email."""
     addresses = re.findall(r"[^\s<>\"]+@[^\s<>\"]+", read.email.sender)
@@ -57,12 +71,13 @@ def _events(facts: DealFacts, email_id: str) -> list[tuple[str, Term]]:
     """Every term this email states or takes back. Silence creates no event."""
     events = []
 
-    def add(name: str, value: object, source: Fact | None = None, quote: str | None = None) -> None:
+    def add(name: str, value: object, source: Fact | None = None, quote: str | None = None,
+            unclear: bool = False) -> None:
         events.append((name, Term(
             value=value,
             quote=source.quote if source else quote,
             status=source.status if source else "stated",
-            check_this=source.check_this if source else False,
+            check_this=source.check_this if source else unclear,
             email_id=email_id,
         )))
 
@@ -84,30 +99,46 @@ def _events(facts: DealFacts, email_id: str) -> list[tuple[str, Term]]:
         add("niche_fit", facts.niche_fit)
     if facts.deliverables:
         name = "deliverables" if facts.deliverables_change == "full" else "deliverables+"
-        add(name, facts.deliverables, quote=facts.deliverables[0].quote)
+        add(name, facts.deliverables, quote=facts.deliverables[0].quote,
+            unclear=any(item.check_this for item in facts.deliverables))
     for name in ("rule_hits", "exclusivity_hits"):
         hits = getattr(facts, name)
         if hits:
-            add(name, hits, quote=hits[0].quote)
+            add(name, hits, quote=hits[0].quote or None)
     return events
 
 
 def _replay(events: list[tuple[str, Term]]) -> dict[str, Term]:
-    """Apply events in order. The latest clear value wins; silence changes nothing."""
+    """Apply events in order. The latest proven value wins; silence changes nothing.
+
+    If a newer value can't be proven, the older one stays and the newer one is
+    kept as "<name>_update", so the creator is told to check it.
+    """
     terms: dict[str, Term] = {}
     for name, term in events:
-        clear = term.status == "stated" and not term.check_this
-        if name == "deliverables+":
-            earlier = terms.get("deliverables")
-            value = [*(earlier.value if earlier else []), *term.value]
-            terms["deliverables"] = term.model_copy(update={"value": value})
+        old = terms.get(name)
+        if name in ("rule_hits", "exclusivity_hits"):
+            terms[name] = term.model_copy(update={"value": [*(old.value if old else []), *term.value]})
+        elif name == "deliverables+":
+            old = terms.get("deliverables")
+            terms["deliverables"] = term.model_copy(update={
+                "value": [*(old.value if old else []), *term.value],
+                "check_this": term.check_this or bool(old and old.check_this),
+            })
         elif term.status == "withdrawn":
             if not term.check_this:
                 terms.pop(name, None)
-        elif clear or name not in terms:
+                terms.pop(f"{name}_update", None)
+        elif old is None or old.check_this:
             terms[name] = term
-        elif terms[name].status != "stated" or terms[name].check_this:
+        elif name not in MATERIAL_TERMS:
+            if term.status == "stated" and not term.check_this:
+                terms[name] = term
+        elif term.check_this or (name == "fee" and term.value.amount is None):
+            terms[f"{name}_update"] = term
+        else:
             terms[name] = term
+            terms.pop(f"{name}_update", None)
     return terms
 
 
@@ -122,11 +153,14 @@ def terms_at(deal: Deal, email_id: str) -> dict[str, Term]:
     return _replay([event for event in deal.history if event[1].email_id in known])
 
 
-def _lowest(first: Trust, second: Trust) -> Trust:
+def lowest_trust(first: Trust, second: Trust) -> Trust:
     flags: list[Flag] = []
     for flag in first.flags + second.flags:
-        if flag.code not in {kept.code for kept in flags}:
+        same = next((kept for kept in flags if kept.code == flag.code), None)
+        if same is None:
             flags.append(flag)
+        elif flag.quote and not same.quote:
+            flags[flags.index(same)] = flag
     return Trust(
         level=min(first.level, second.level, key=LEVELS.index),
         flags=flags,
@@ -154,11 +188,14 @@ class _Grouper:
         else:
             # A dangerous email can lower a deal's trust but never change its terms.
             usable = trust.level != "dont_reply"
-            target.trust = _lowest(target.trust, trust)
+            target.trust = lowest_trust(target.trust, trust)
         target.email_ids.append(read.email.id)
         self.senders[target.id].add(_sender(read))
         if facts is not None and usable:
             target.history += _events(facts, read.email.id)
+            if (read.facts.suggested_category == "not_a_fit" and facts.niche_fit != "no"
+                    and not facts.rule_hits and not facts.exclusivity_hits):
+                target.history.append(("fit_doubt", Term(value=read.facts.reason, email_id=read.email.id)))
             target.terms = _replay(target.history)
 
     def _find(
@@ -200,22 +237,29 @@ class _Grouper:
         self, facts: DealFacts, others: list[Deal], same_sender: list[Deal]
     ) -> tuple[Deal | None, list[Deal]]:
         """Return (certain match, unclear matches)."""
-        brand, campaign, product = _name(facts.brand), _name(facts.campaign), _name(facts.product)
+        brand, product = _name(facts.brand), _name(facts.product)
+        campaign = _words(facts.campaign, CAMPAIGN_WORDS)
         if not brand:
             if len(same_sender) == 1 and not campaign and not product:
                 return same_sender[0], []
             return None, same_sender
 
+        def campaign_of(deal: Deal) -> set[str]:
+            return _words(deal.terms.get("campaign"), CAMPAIGN_WORDS)
+
         same_brand = [
             d for d in others
-            if _name(d.terms.get("brand")) == brand
-            and not (campaign and _name(d.terms.get("campaign"))
-                     and _name(d.terms.get("campaign")) != campaign)
+            if (_name(d.terms.get("brand")) == brand
+                or _overlap(_words(d.terms.get("brand"), COMPANY_WORDS), _words(facts.brand, COMPANY_WORDS)))
+            and (not campaign or not campaign_of(d) or _overlap(campaign_of(d), campaign))
         ]
-        same_campaign = [d for d in same_brand if campaign and _name(d.terms.get("campaign")) == campaign]
+        exact = [d for d in same_brand if _name(d.terms.get("brand")) == brand]
+        same_campaign = [d for d in exact if campaign and campaign_of(d) == campaign]
         if len(same_campaign) == 1:
             return same_campaign[0], []
-        if len(same_brand) == 1:
+        only_partly_alike = same_brand and (
+            len(exact) < len(same_brand) or any(campaign and campaign_of(d) for d in same_brand))
+        if len(same_brand) == 1 and not only_partly_alike:
             earlier_product = _name(same_brand[0].terms.get("product"))
             if not (product and earlier_product and product != earlier_product):
                 return same_brand[0], []

@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from dealdesk.deals import company_name
 from dealdesk.models import Category, DealFacts, Email, EmailFacts, NextStep
 from dealdesk.pipeline import EmailResult, Result
+from dealdesk.report import clean
 from dealdesk.trust import FREE_EMAIL, domain_label
 from dealdesk.verify import parse_amounts, parse_months
 
@@ -81,6 +82,20 @@ def wilson(correct: int, total: int) -> tuple[float, float]:
     return (middle - spread) / scale, (middle + spread) / scale
 
 
+def _format_problems(label: Label) -> list[str]:
+    """Catch answers that would be scored wrong only because of how they are written."""
+    def blank(text: str) -> bool:
+        return text.strip().casefold() in BLANK
+
+    good = {
+        "deadline": blank(label.deadline) or bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", label.deadline.strip())),
+        "payment_type": blank(label.payment_type) or label.payment_type.strip().casefold() in ("cash", "gifting", "mixed"),
+        "currency": blank(label.currency) or label.currency.strip().casefold() in ("inr", "usd", "other"),
+        "fee": blank(label.fee) or bool(parse_amounts(label.fee)),
+    }
+    return [f"{label.id}: {field} is {getattr(label, field)!r}" for field, ok in good.items() if not ok]
+
+
 def check_labels(labels: list[Label], inbox_ids: list[str]) -> list[str]:
     problems = []
     ids = [label.id for label in labels]
@@ -93,6 +108,7 @@ def check_labels(labels: list[Label], inbox_ids: list[str]) -> list[str]:
             problems.append(f"{label.id}: category is {label.category or 'blank'!r}")
         if label.next_step not in get_args(NextStep):
             problems.append(f"{label.id}: next step is {label.next_step or 'blank'!r}")
+        problems += _format_problems(label)
         unknown = set(label.expected_flags) - FLAGS
         if unknown:
             problems.append(f"{label.id}: unknown flags {', '.join(sorted(unknown))}")
@@ -112,7 +128,7 @@ def _work(text: str) -> dict[str, int]:
     found: Counter[str] = Counter()
     for part in re.split(r",|\+|&|\band\b", text.casefold()):
         kind = next((name for name, pattern in WORK if re.search(pattern, part)), "other")
-        count = re.search(rf"\d+|\b(?:{'|'.join(WORDS)})\b", part)
+        count = re.search(rf"\b\d+\b(?!\s*-?\s*(?:sec|min))|\b(?:{'|'.join(WORDS)})\b", part)
         found[kind] += (int(count[0]) if count[0].isdigit() else WORDS[count[0]]) if count else 1
     return dict(found)
 
@@ -201,7 +217,8 @@ def score(result: Result, labels: list[Label]) -> Scores:
         email = emails[label.id]
         if email.category != label.category:
             category_misses.append(Miss(id=label.id, what="category", expected=label.category, got=email.category))
-        lenient += email.category == label.category or email.category in label.unsure_about
+        second = {part.strip() for part in re.split(r"[,;/]|\bor\b", label.unsure_about)}
+        lenient += email.category == label.category or email.category in second
         found, outcomes = _found(email.facts), {}
         for field in FIELDS:
             expected = getattr(label, field)
@@ -262,8 +279,7 @@ def baseline_category(email: Email) -> Category:
 
 def _table(misses: list[Miss]) -> str:
     def cell(text: str) -> str:
-        plain = re.sub(r"[`<>\r\n]", " ", text).replace("|", "/").replace("://", "[:]//")
-        return f"`{plain}`"
+        return f"`{clean(text).replace('|', '/')}`"
 
     rows = [f"| {cell(m.id)} | {m.what} | {cell(m.expected)} | {cell(m.got)} |" for m in misses]
     return "\n".join(["| Email | What | Expected | Got |", "|---|---|---|---|", *rows])

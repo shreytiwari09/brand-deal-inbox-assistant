@@ -46,13 +46,20 @@ def expected_rate(deliverables: list[Deliverable], profile: Profile) -> int | No
     return sum(rate * item.count for rate, item in zip(rates, deliverables))
 
 
+def rate_for(terms: Terms, profile: Profile) -> int | None:
+    return expected_rate(_value(terms, "deliverables") or [], profile)
+
+
 def value_inr(terms: Terms, profile: Profile) -> int | None:
     fee = _value(terms, "fee")
     if fee is None or fee.amount is None or fee.currency not in ("INR", "USD"):
         return None
     amount = fee.amount * (_rupees_per_dollar(profile) if fee.currency == "USD" else 1)
     if fee.basis == "per_item":
-        amount *= sum(item.count for item in _value(terms, "deliverables") or [])
+        work = _value(terms, "deliverables") or []
+        if len({item.format for item in work}) != 1:  # Pay per which item?
+            return None
+        amount *= sum(item.count for item in work)
     return round(amount) or None
 
 
@@ -61,7 +68,7 @@ def fee_ratio(facts: EmailFacts, profile: Profile) -> float | None:
     ratios = []
     for deal in facts.deals:
         terms = terms_from(deal, "")
-        value, rate = value_inr(terms, profile), expected_rate(deal.deliverables, profile)
+        value, rate = value_inr(terms, profile), rate_for(terms, profile)
         if value and rate:
             ratios.append(value / rate)
     return max(ratios, default=None)
@@ -76,7 +83,8 @@ def _check_niche(terms: Terms, profile: Profile) -> tuple[str, str]:
 
 def _check_exclusivity(terms: Terms, profile: Profile) -> tuple[str, str]:
     partners = profile.current_exclusivity
-    clashes = [partners[h.index] for h in _value(terms, "exclusivity_hits") or [] if 0 <= h.index < len(partners)]
+    hits = [h for h in _value(terms, "exclusivity_hits") or [] if 0 <= h.index < len(partners)]
+    clashes = [partners[h.index] for h in hits if not h.check_this]
     if clashes:
         partner = max(clashes, key=lambda p: p.until)
         posted = _date(terms, "post_on")
@@ -85,6 +93,8 @@ def _check_exclusivity(terms: Terms, profile: Profile) -> tuple[str, str]:
             return "not_stated", f"Competes with {partner.brand}. Only possible after {until}, and no posting date is given"
         if posted <= partner.until:
             return "fail", f"Clashes with your {partner.brand} deal until {until}"
+    elif hits:
+        return "not_stated", f"May compete with {partners[hits[0].index].brand}. Please check"
     if not (terms.get("brand") or terms.get("product")):
         return "not_stated", "Can't check for clashes without the brand or product"
     return "pass", "No clash with your current deals"
@@ -92,11 +102,16 @@ def _check_exclusivity(terms: Terms, profile: Profile) -> tuple[str, str]:
 
 def _check_content(terms: Terms, profile: Profile, must_pay: bool) -> tuple[str, str]:
     rules = profile.content_rules
-    broken = [rules[h.index] for h in _value(terms, "rule_hits") or [] if 0 <= h.index < len(rules)]
+    hits = [h for h in _value(terms, "rule_hits") or [] if 0 <= h.index < len(rules)]
+    broken = [rules[h.index] for h in hits if not h.check_this]
     if broken:
         return "fail", f"Breaks your rule: {broken[0]}"
     if must_pay:
         return "fail", "Asks you to pay, which is against your rules"
+    if hits:
+        return "not_stated", f"May break your rule: {rules[hits[0].index]} Please check"
+    if "fit_doubt" in terms:
+        return "not_stated", f"May not fit your rules: {terms['fit_doubt'].value}"
     if not (terms.get("brand") or terms.get("product")):
         return "not_stated", "Can't check your content rules without the brand or product"
     return "pass", "Follows your content rules"
@@ -110,7 +125,9 @@ def _check_pay(terms: Terms, profile: Profile) -> tuple[str, str]:
         if fee is None:
             return "not_stated", "Pay is not stated"
         return "not_stated", f'Pay is unclear: "{fee.quote}"'
-    rate = expected_rate(_value(terms, "deliverables") or [], profile)
+    rate = rate_for(terms, profile)
+    if rate is None and not _value(terms, "deliverables"):
+        return "not_stated", f"Pays {inr(value)}, but the work isn't clear enough to compare"
     if rate is None:
         return "not_stated", f"Pays {inr(value)}, but you have no listed rate to compare"
     if value >= rate:
@@ -124,6 +141,8 @@ def _check_usage(terms: Terms, profile: Profile) -> tuple[str, str]:
         return "not_stated", "How long they can use your content is not stated"
     if usage.perpetual:
         return "fail", f"Wants to use your content forever; you include {included:g} months"
+    if usage.months == 0:
+        return "pass", "No ad use"
     if usage.months > included:
         return "fail", f"Wants {usage.months:g} months of ad use; you include {included:g}"
     return "pass", f"Ad use is within your {included:g} months"
@@ -150,23 +169,40 @@ def _core_missing(terms: Terms) -> list[str]:
     missing = []
     if not _value(terms, "brand"):
         missing.append("the brand's name")
-    if not _value(terms, "deliverables"):
+    if "deliverables" not in terms:
         missing.append("what they want you to make")
     if not _payment_known(terms):
         missing.append("the pay")
     return missing
 
 
+def newer_unclear(terms: Terms) -> dict[str, Term]:
+    """Newer values that could not be proven, so the creator should check them."""
+    return {name.removesuffix("_update"): term for name, term in terms.items() if name.endswith("_update")}
+
+
+def _exact_pay_unknown(terms: Terms) -> bool:
+    fee = terms.get("fee")
+    if not fee or not _payment_known(terms) or fee.value.amount is None:
+        return False
+    mixed_work = len({item.format for item in _value(terms, "deliverables") or []}) > 1
+    return (fee.status == "ambiguous" or fee.value.currency is None
+            or (fee.value.basis == "per_item" and mixed_work))
+
+
 def missing_details(terms: Terms) -> list[str]:
     missing = _core_missing(terms)
+    if "deliverables" in terms and not _value(terms, "deliverables"):
+        missing.append("exactly how many posts they want")
     usage = _value(terms, "usage_rights")
     if usage is None or (usage.months is None and not usage.perpetual):
         missing.append("how long they can use your content")
     if not (_value(terms, "post_on") or _value(terms, "deliver_by")):
         missing.append("when the content is due")
-    fee = terms.get("fee")
-    if fee and fee.status == "ambiguous" and _payment_known(terms):
+    if _exact_pay_unknown(terms):
         missing.append("the exact pay")
+    if newer_unclear(terms):
+        missing.append("the latest terms")
     return missing
 
 
@@ -212,6 +248,8 @@ def next_step(
         return "decline", False
     if _core_missing(terms) or trust.level == "check_first":
         return "ask_for_details", your_call
+    if _result(checks, "content_rules") == "not_stated":
+        return "ask_for_details", True
     if "fail" in (_result(checks, "pay"), _result(checks, "usage")) or passed_deadline(terms, profile):
         return "negotiate", True
     if missing_details(terms) or _result(checks, "exclusivity") == "not_stated":
@@ -246,5 +284,5 @@ def flags(deal: Deal, checks: list[Check], profile: Profile, category: Category)
                           reason=f"A deadline has already passed ({date.fromisoformat(passed.value):%d %b})"))
     missing = missing_details(deal.terms)
     if missing:
-        found.append(Flag(code="missing_details", reason=f"Not mentioned yet: {', '.join(missing)}"))
+        found.append(Flag(code="missing_details", reason=f"Unclear or missing: {', '.join(missing)}"))
     return found
