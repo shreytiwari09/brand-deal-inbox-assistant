@@ -108,6 +108,11 @@ def _replay(events: list[tuple[str, Term]]) -> dict[str, Term]:
     return terms
 
 
+def terms_from(facts: DealFacts, email_id: str) -> dict[str, Term]:
+    """The terms in one email on its own."""
+    return _replay(_events(facts, email_id))
+
+
 def terms_at(deal: Deal, email_id: str) -> dict[str, Term]:
     """The terms that were known once this email had arrived."""
     known = set(deal.email_ids[: deal.email_ids.index(email_id) + 1])
@@ -217,7 +222,7 @@ class _Grouper:
         payload = json.dumps({
             "new_message": {
                 "summary": read.facts.reason if read.facts else "",
-                **describe(_replay(_events(facts, read.email.id))),
+                **describe(terms_from(facts, read.email.id)),
             },
             "deals": [{"id": d.id, **describe(d.terms)} for d in candidates],
         }, ensure_ascii=False, indent=1)

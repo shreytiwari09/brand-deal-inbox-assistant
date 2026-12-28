@@ -181,3 +181,14 @@ class Deal(BaseModel):
     trust: Trust = Trust()
     possible_same_as: list[str] = []
     claims_same_as: str | None = None
+
+
+class Check(BaseModel):
+    """One of the five match checks."""
+
+    name: Literal["niche", "exclusivity", "content_rules", "pay", "usage"]
+    result: Literal["pass", "fail", "not_stated"]
+    reason: str
+
+
+NextStep = Literal["accept", "negotiate", "ask_for_details", "decline", "ignore", "report"]
