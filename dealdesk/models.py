@@ -1,6 +1,7 @@
 """Data types shared by every step."""
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -34,3 +35,96 @@ class Profile(BaseModel):
     content_rules: list[str]
     usage_rights_policy: str
     today: date
+
+
+Category = Literal[
+    "deal_offer", "needs_more_info", "not_a_fit", "scam_or_phishing", "spam"
+]
+Status = Literal["stated", "ambiguous", "not_stated", "withdrawn"]
+DeliverableFormat = Literal[
+    "instagram_reel",
+    "instagram_story",
+    "youtube_integration",
+    "youtube_dedicated_video",
+    "other",
+]
+
+
+class Fact(BaseModel):
+    """One thing an email says, with the exact words that say it."""
+
+    value: str | None = None
+    quote: str | None = None
+    status: Status = "not_stated"
+    check_this: bool = False
+
+
+class Fee(BaseModel):
+    amount: float | None = None
+    currency: Literal["INR", "USD", "other"] | None = None
+    basis: Literal["total", "per_item"] = "total"
+    quote: str | None = None
+    status: Status = "not_stated"
+    check_this: bool = False
+
+
+class Deliverable(BaseModel):
+    format: DeliverableFormat
+    count: int
+    quote: str
+
+
+class RuleHit(BaseModel):
+    """A profile rule this deal breaks, by its position in the profile's list."""
+
+    index: int
+    quote: str
+
+
+class DealFacts(BaseModel):
+    brand: Fact = Fact()
+    sender_org: Fact = Fact()
+    contact: Fact = Fact()
+    campaign: Fact = Fact()
+    product: Fact = Fact()
+    platform: Fact = Fact()
+    deliverables: list[Deliverable] = []
+    fee: Fee = Fee()
+    payment_type: Literal["cash", "gifting", "mixed", "not_stated"] = "not_stated"
+    reply_by: Fact = Fact()
+    deliver_by: Fact = Fact()
+    post_on: Fact = Fact()
+    usage_rights: Fact = Fact()
+    usage_months: float | None = None
+    usage_perpetual: bool = False
+    exclusivity_asked: Fact = Fact()
+    payment_terms: Fact = Fact()
+    niche_fit: Literal["yes", "no", "unclear"] = "unclear"
+    rule_hits: list[RuleHit] = []
+    exclusivity_hits: list[RuleHit] = []
+
+
+SuspicionKind = Literal[
+    "credential_request",
+    "outside_login",
+    "suspicious_file",
+    "overpayment",
+    "asks_for_payment",
+    "sensitive_info_request",
+    "pressure",
+    "claims_past_work",
+    "ai_instruction",
+]
+
+
+class Suspicion(BaseModel):
+    kind: SuspicionKind
+    quote: str
+
+
+class EmailFacts(BaseModel):
+    suggested_category: Category
+    reason: str
+    reason_quote: str | None = None
+    deals: list[DealFacts] = []
+    suspicions: list[Suspicion] = []
