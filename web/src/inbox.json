@@ -3,6 +3,116 @@
  "today": "12 November 2026",
  "emails_read": 15,
  "scam_emails": 3,
+ "profile": {
+  "name": "Riya Menon",
+  "niche": "tech and lifestyle",
+  "audience": [
+   {
+    "platform": "Instagram",
+    "handle": "@riya.creates",
+    "size": "85,000 followers"
+   },
+   {
+    "platform": "YouTube",
+    "handle": "Riya Creates",
+    "size": "41,000 subscribers"
+   }
+  ],
+  "rates": [
+   {
+    "name": "Reel",
+    "price": "₹40,000"
+   },
+   {
+    "name": "Story",
+    "price": "₹10,000"
+   },
+   {
+    "name": "YouTube integration",
+    "price": "₹60,000"
+   },
+   {
+    "name": "YouTube video",
+    "price": "₹1,50,000"
+   }
+  ],
+  "rules": [
+   "No gambling, betting or fantasy-sports apps.",
+   "No crypto or trading-tip promotions.",
+   "Never pays to join programmes or campaigns."
+  ],
+  "exclusivity": [
+   {
+    "brand": "Nova Phones",
+    "category": "smartphones",
+    "until": "31 January 2027",
+    "terms": "No content for competing smartphone brands until the end date."
+   }
+  ],
+  "usage": "Up to 3 months of paid-ad usage is included in the rate. Longer or perpetual usage must be priced separately."
+ },
+ "arrivals": [
+  {
+   "deal": "deal-1",
+   "subject": "Collab: Dew Lab x Riya Creates"
+  },
+  {
+   "deal": "deal-2",
+   "subject": "Congratulations! You're selected as a Brand Ambassador"
+  },
+  {
+   "deal": "deal-3",
+   "subject": "YouTube integration for the Pixelon 9"
+  },
+  {
+   "deal": "deal-4",
+   "subject": "Big money campaign - Rs 3 lakh"
+  },
+  {
+   "deal": "deal-5",
+   "subject": "Collab?"
+  },
+  {
+   "deal": "deal-1",
+   "subject": "Re: Collab: Dew Lab x Riya Creates"
+  },
+  {
+   "deal": "deal-6",
+   "subject": "Urgent partnership"
+  },
+  {
+   "deal": "deal-7",
+   "subject": "Love your content!"
+  },
+  {
+   "deal": "deal-8",
+   "subject": "Free coffee kit for you"
+  },
+  {
+   "deal": "deal-9",
+   "subject": "Paid reel - AuralBuds earbuds"
+  },
+  {
+   "deal": "deal-1",
+   "subject": "On behalf of Dew Lab - SPF serum campaign"
+  },
+  {
+   "deal": "deal-10",
+   "subject": "This week in the creator economy"
+  },
+  {
+   "deal": "deal-11",
+   "subject": "Reel needed ASAP"
+  },
+  {
+   "deal": "deal-12",
+   "subject": "Action required: your channel will be suspended"
+  },
+  {
+   "deal": "deal-13",
+   "subject": "Campaign brief attached"
+  }
+ ],
  "sections": [
   {
    "id": "attention",

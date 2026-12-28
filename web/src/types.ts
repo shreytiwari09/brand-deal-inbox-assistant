@@ -44,7 +44,19 @@ export interface Deal {
   unread: boolean;
 }
 
+export interface Profile {
+  name: string;
+  niche: string;
+  audience: { platform: string; handle: string; size: string }[];
+  rates: { name: string; price: string }[];
+  rules: string[];
+  exclusivity: { brand: string; category: string; until: string; terms: string }[];
+  usage: string;
+}
+
 export interface Inbox {
+  profile: Profile;
+  arrivals: { deal: string; subject: string }[]; // every email, oldest first
   creator: string;
   today: string;
   emails_read: number;

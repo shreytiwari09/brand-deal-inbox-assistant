@@ -227,3 +227,39 @@ def test_free_products_are_shown_as_the_pay():
     facts = make_facts(make_deal(brand=stated("GlowTech"), fee=fee(None, "no cash"), payment_type="gifting"))
     deal = export((facts, "GlowTech: free kit, no cash", "a@glowtech.example", "Free kit"))["deals"][0]
     assert "Pay: Free products, no cash" in [f["text"] for f in deal["findings"] if f["kind"] == "fact"]
+
+
+def test_profile_shows_who_is_assessed_and_the_rules_used():
+    profile = json.loads(saved_export())["profile"]
+    assert (profile["name"], profile["niche"]) == ("Riya Menon", "tech and lifestyle")
+    assert profile["audience"] == [
+        {"platform": "Instagram", "handle": "@riya.creates", "size": "85,000 followers"},
+        {"platform": "YouTube", "handle": "Riya Creates", "size": "41,000 subscribers"},
+    ]
+    assert profile["rates"][0] == {"name": "Reel", "price": "₹40,000"}
+    assert [rate["price"] for rate in profile["rates"]] == ["₹40,000", "₹10,000", "₹60,000", "₹1,50,000"]
+    assert profile["rules"] == PROFILE.content_rules
+    assert profile["exclusivity"] == [{
+        "brand": "Nova Phones", "category": "smartphones", "until": "31 January 2027",
+        "terms": "No content for competing smartphone brands until the end date."}]
+    assert profile["usage"] == PROFILE.usage_rights_policy
+
+
+def test_profile_never_carries_her_email_or_phone():
+    phone = "+91 98765 43210"
+    profile = PROFILE.model_copy(update={"content_rules": [f"Write to {PROFILE.email} or call {phone}."]})
+    result = run([], profile, ScriptedClient({}), None, mode="saved")
+    text = page_json(result, profile, [], own_phone=phone)
+    assert PROFILE.email not in text.lower() and "98765" not in text
+    assert set(json.loads(text)["profile"]) == {
+        "name", "niche", "audience", "rates", "rules", "exclusivity", "usage"}
+
+
+def test_arrivals_list_every_email_in_the_order_it_arrived():
+    data = export((make_facts(offer("GlowTech")), body_for("GlowTech", 40000), "a@glowtech.example", "One"),
+                  (make_facts(offer("Other")), body_for("Other", 40000), "b@other.example", f"For {PROFILE.email}"),
+                  (make_facts(make_deal(brand=stated("GlowTech"))), "Any news, GlowTech?", "a@glowtech.example", "Three"))
+    glow, other = (next(d["id"] for d in data["deals"] if d["title"] == name) for name in ("GlowTech", "Other"))
+    assert data["arrivals"] == [
+        {"deal": glow, "subject": "One"}, {"deal": other, "subject": "For [OWN_EMAIL]"},
+        {"deal": glow, "subject": "Three"}]

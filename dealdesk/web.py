@@ -6,8 +6,9 @@ from datetime import date
 from dealdesk.loading import mask
 from dealdesk.models import Email, Profile
 from dealdesk.pipeline import DealResult, Result
+from dealdesk.rules import inr
 from dealdesk.report import (
-    CATEGORIES, KIND_ORDER, SECTIONS, TRUST, Finding, _address, _day, _pay, _pay_change, _short, _title, _work, action,
+    CATEGORIES, FORMATS, KIND_ORDER, SECTIONS, TRUST, Finding, _address, _day, _pay, _pay_change, _short, _title, _work, action,
     change_findings, clean, match_findings, trust_findings, visible, why,
 )
 from dealdesk.verify import DATE_RANGE, _plain, window_start
@@ -172,6 +173,38 @@ def _masked(value: object, profile: Profile, own_phone: str | None) -> object:
     return value
 
 
+def _profile(profile: Profile) -> dict:
+    """Who the inbox belongs to and the rules it is checked against. Her email and phone stay out."""
+    audience = []
+    for key, label, account, count in (("instagram", "Instagram", "handle", "followers"),
+                                       ("youtube", "YouTube", "channel", "subscribers")):
+        if key in profile.platforms:
+            platform = profile.platforms[key]
+            audience.append({"platform": label, "handle": platform[account], "size": f"{platform[count]:,} {count}"})
+    return {
+        "name": profile.name,
+        "niche": profile.niche,
+        "audience": audience,
+        "rates": [{"name": FORMATS[key][0] if key in FORMATS else key.replace("_", " "), "price": inr(rate)}
+                  for key, rate in profile.base_rates_inr.items()],
+        "rules": profile.content_rules,
+        "exclusivity": [{
+            "brand": item.brand, "category": item.category,
+            "until": f"{item.until.day} {item.until:%B %Y}", "terms": item.terms,
+        } for item in profile.current_exclusivity],
+        "usage": profile.usage_rights_policy,
+    }
+
+
+def _arrivals(result: Result, emails: dict[str, Email], profile: Profile, own_phone: str | None) -> list[dict]:
+    """Every email in the order it came in, with the deal it belongs to, for the page's replay."""
+    deal_of = {id: item.deal.id for item in result.deals for id in item.deal.email_ids}
+    return [
+        {"deal": deal_of[email.id], "subject": _readable(email.subject, profile, own_phone)}
+        for email in sorted((emails[id] for id in deal_of), key=lambda email: email.received_at)
+    ]
+
+
 def page_json(result: Result, profile: Profile, inbox: list[Email], own_phone: str | None = None) -> str:
     """The data file for the page, in the same order as the terminal summary."""
     subjects = {email.id: mask(email.subject, profile.email, own_phone) for email in result.emails}
@@ -184,6 +217,8 @@ def page_json(result: Result, profile: Profile, inbox: list[Email], own_phone: s
         "today": f"{profile.today.day} {profile.today:%B %Y}",
         "emails_read": len(result.emails),
         "scam_emails": len({id for item in deals if item.category == "scam_or_phishing" for id in item.deal.email_ids}),
+        "profile": _profile(profile),
+        "arrivals": _arrivals(result, emails, profile, own_phone),
         "sections": [{"id": key, "title": title} for key, title in SECTIONS],
         "deals": [_deal(item, titles, emails, profile, own_phone) for item in deals],
     }
