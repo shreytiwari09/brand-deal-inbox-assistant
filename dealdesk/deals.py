@@ -12,12 +12,15 @@ from pydantic import BaseModel
 
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.models import Deal, DealFacts, Fact, Flag, ReadEmail, Term, Trust, Usage
-from dealdesk.trust import FREE_EMAIL, domain_label, registered_domain
+from dealdesk.trust import AGENCY_NOTE, FREE_EMAIL, domain_label, registered_domain
 
 MAX_CANDIDATES = 5
 COMPANY_WORDS = {"india", "pvt", "private", "ltd", "limited", "inc", "llp", "llc", "official", "global"}
 CAMPAIGN_WORDS = {"campaign", "launch", "collab", "collaboration", "the", "our"}
 MATERIAL_TERMS = {"fee", "deliverables", "reply_by", "deliver_by", "post_on", "usage_rights"}
+# Pay comes first, so it is the term quoted.
+AGENCY_TERMS = ("fee", "payment_type", "deliverables", "reply_by", "deliver_by", "post_on", "usage_rights")
+AGENCY_CHANGED = "An unconfirmed agency changed the terms. Check with the brand first"
 LEVELS = ["dont_reply", "check_first", "no_warning"]  # lowest trust first
 
 MATCH_SYSTEM = """You decide whether a new message is about one of the listed deals.
@@ -168,11 +171,39 @@ def lowest_trust(first: Trust, second: Trust) -> Trust:
     )
 
 
+def _comparable(name: str, value: object) -> object:
+    """A term's meaning without its wording, so the same terms said differently are equal."""
+    if name == "fee":
+        return value.amount, value.basis, value.currency or "INR"
+    if name == "deliverables":
+        return sorted((item.format, item.count) for item in value)
+    if name == "usage_rights":
+        return value.months, value.perpetual
+    return value
+
+
+def _agency_change(brand_events: list[tuple[str, Term]], events: list[tuple[str, Term]]) -> Flag | None:
+    """A warning if an agency's email changes a term that the brand's own emails set."""
+    before, after = _replay(brand_events), _replay(brand_events + events)
+    changed = []
+    for name in (n for n in AGENCY_TERMS if n in before):
+        new = after.get(f"{name}_update") or after.get(name)  # An unproven change counts too.
+        if new is not None and (new.value is None or (name == "fee" and new.value.amount is None)):
+            continue  # Too vague to be a change.
+        if new is None or _comparable(name, new.value) != _comparable(name, before[name].value):
+            changed.append(new)
+    if not changed:
+        return None
+    quote = next((term.quote for term in changed if term and term.quote and not term.check_this), None)
+    return Flag(code="agency_changed_terms", reason=AGENCY_CHANGED, quote=quote)
+
+
 class _Grouper:
     def __init__(self, client: ModelClient):
         self.client = client
         self.deals: list[Deal] = []
         self.senders: dict[str, set[str]] = {}
+        self.brand_emails: dict[str, dict[str, str]] = {}  # Per deal, the brand's own emails: id to sender.
 
     def add(self, read: ReadEmail, facts: DealFacts | None) -> None:
         trust = read.trust or Trust(level="check_first", notes=["This email could not be read"])
@@ -184,6 +215,7 @@ class _Grouper:
                           possible_same_as=possible, claims_same_as=claimed)
             self.deals.append(target)
             self.senders[target.id] = set()
+            self.brand_emails[target.id] = {}
             usable = True
         else:
             # A dangerous email can lower a deal's trust but never change its terms.
@@ -192,11 +224,26 @@ class _Grouper:
         target.email_ids.append(read.email.id)
         self.senders[target.id].add(_sender(read))
         if facts is not None and usable:
-            target.history += _events(facts, read.email.id)
+            events = _events(facts, read.email.id)
+            self._check_agency(target, read, trust, events)
+            target.history += events
             if (read.facts.suggested_category == "not_a_fit" and facts.niche_fit != "no"
                     and not facts.rule_hits and not facts.exclusivity_hits):
                 target.history.append(("fit_doubt", Term(value=read.facts.reason, email_id=read.email.id)))
             target.terms = _replay(target.history)
+
+    def _check_agency(self, deal: Deal, read: ReadEmail, trust: Trust, events: list[tuple[str, Term]]) -> None:
+        """Remember the brand's own emails, and warn if an agency on another domain changes their terms."""
+        own = self.brand_emails[deal.id]
+        if AGENCY_NOTE not in trust.notes:
+            if not _is_doubtful(trust):
+                own[read.email.id] = _sender(read)
+            return
+        if _sender(read) in own.values():
+            return
+        flag = _agency_change([event for event in deal.history if event[1].email_id in own], events)
+        if flag:
+            deal.trust = lowest_trust(deal.trust, Trust(level="check_first", flags=[flag]))
 
     def _find(
         self, read: ReadEmail, facts: DealFacts, trust: Trust

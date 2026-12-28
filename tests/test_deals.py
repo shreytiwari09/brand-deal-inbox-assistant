@@ -205,3 +205,45 @@ def test_same_name_on_a_different_domain_cannot_change_deal():
     real, other = group([read("1", offer(fee=fee(30000))), copy], FakeClient())
     assert real.terms["fee"].value.amount == 30000
     assert other.claims_same_as == real.id
+
+
+def brand_offer(**changes):
+    fields = {"fee": fee(120000, "₹1,20,000"), "deliverables": [reel(2)], **changes}
+    return read("1", offer(**fields))
+
+
+def agency(id="2", day=11, **fields):
+    named = offer(sender_org=stated("StarReach"), **fields)
+    return read(id, named, sender="b@starreach.example", day=day)
+
+
+@pytest.mark.parametrize("change,quote", [
+    ({"fee": fee(20000, "₹20,000"), "deliverables": [reel(6)]}, "₹20,000"),
+    ({"deliverables": [story(1)], "deliverables_change": "added"}, "story"),
+    ({"post_on": stated("2026-11-20", "20 November")}, "20 November"),
+    ({"usage_rights": stated("forever"), "usage_perpetual": True}, "forever"),
+    ({"payment_type": "gifting"}, None),
+    ({"fee": fee(20000, "₹20,000").model_copy(update={"check_this": True})}, None),
+])
+def test_unconfirmed_agency_changing_terms_is_flagged(change, quote):
+    first = brand_offer(payment_type="cash", post_on=stated("2026-11-25"), usage_rights=stated("3 months"),
+                        usage_months=3)
+    deals = group([first, agency(**change)], FakeClient())
+    assert groups(deals) == [["1", "2"]]
+    assert deals[0].trust.level == "check_first"
+    flag = next(f for f in deals[0].trust.flags if f.code == "agency_changed_terms")
+    assert (flag.reason, flag.quote) == ("An unconfirmed agency changed the terms. Check with the brand first", quote)
+
+
+@pytest.mark.parametrize("emails", [
+    [brand_offer(), agency(fee=fee(120000, "1.2 lakh"), deliverables=[reel(2)])],
+    [brand_offer(), agency(fee=fee(None, "fee is negotiable", status="ambiguous"))],
+    [brand_offer(), agency(post_on=stated("2026-11-20"))],  # The brand set no date.
+    [agency(id="1", fee=fee(20000)), agency(fee=fee(30000), day=12)],
+    [agency(id="1", day=9, fee=fee(20000)), read("2", offer(fee=fee(30000)))],
+])
+def test_agency_that_changes_nothing_of_the_brands_only_gets_the_note(emails):
+    deal = group(emails, FakeClient())[0]
+    assert len(deal.email_ids) == 2
+    assert (deal.trust.level, deal.trust.flags) == ("no_warning", [])
+    assert deal.trust.notes == ["Agency link not confirmed"]
