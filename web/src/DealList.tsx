@@ -4,19 +4,20 @@ import type { Deal, Inbox } from "./types";
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 function Row({ deal, current }: { deal: Deal; current: boolean }) {
+  // Spelled out on the row only when it is a warning in itself.
+  const junk = deal.category === "Likely scam" || deal.category === "Spam";
   return (
     <a className="row" href={`#${deal.id}`} aria-current={current ? "page" : undefined}>
       <span className="row-head">
         <span className="row-title">{deal.title}</span>
-        <Category name={deal.category} />
+        {deal.pay && <span className="row-pay">{deal.pay}</span>}
+        {junk && <Category name={deal.category} />}
       </span>
-      {(deal.pay || deal.due) && (
-        <span className="row-facts">
-          {deal.pay && <span className="row-pay">{deal.pay}</span>}
-          {deal.due && <span className="row-due">Next date {deal.due}</span>}
-        </span>
-      )}
-      <span className="row-why">{deal.why ?? deal.action}</span>
+      {deal.why && <span className="row-why">{deal.why}</span>}
+      <span className="row-foot">
+        <span className="row-step">{deal.action}</span>
+        {deal.due && <span className="row-due">Next date {deal.due}</span>}
+      </span>
     </a>
   );
 }
@@ -38,11 +39,9 @@ export default function DealList({ inbox, current, alone }: { inbox: Inbox; curr
             </span>
           </p>
         )}
-        <p className="soft">
-          {inbox.emails_read} emails read, as of {inbox.today}.
-        </p>
         <p className="soft demo">
-          Demo with a sample inbox, built from saved Gemini answers. It can't send anything.{" "}
+          {inbox.emails_read} emails read, as of {inbox.today}. Demo with a sample inbox, built from saved Gemini
+          answers. It can't send anything.{" "}
           <a className="text-link" href="#how-it-works" aria-current={current === "how-it-works" ? "page" : undefined}>
             How it works
           </a>

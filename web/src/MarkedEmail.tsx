@@ -7,11 +7,12 @@ const ORDER: Kind[] = ["problem", "warning", "unknown", "fact", "good"];
 interface Props {
   email: Email;
   findings: Map<string, Finding>;
+  numbers: Map<string, number>; // the findings that have a numbered note
   selected: string | null;
   onSelect: (id: string) => void;
 }
 
-export default function MarkedEmail({ email, findings, selected, onSelect }: Props) {
+export default function MarkedEmail({ email, findings, numbers, selected, onSelect }: Props) {
   let stroke = 0;
 
   const render = (parts: Part[]) =>
@@ -26,10 +27,14 @@ export default function MarkedEmail({ email, findings, selected, onSelect }: Pro
         event.preventDefault();
         press();
       };
+      // A number goes after the last words of its finding.
+      const later = parts.slice(index + 1);
+      const keys = found.filter((finding) => numbers.has(finding.id) && !later.some((p) => p.findings.includes(finding.id)));
       return (
         <mark key={index} className={found[0].kind} role="button" tabIndex={0}
           aria-pressed={at >= 0} title={found.map((finding) => finding.text).join("\n")}
           data-findings={found.map((finding) => finding.id).join(" ")}
+          data-n={keys.map((finding) => numbers.get(finding.id)).join(" ") || undefined}
           style={{ "--order": stroke++ } as CSSProperties}
           onClick={press} onKeyDown={onKeyDown}>
           {part.text}

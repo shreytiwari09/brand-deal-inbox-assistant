@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
-import Category from "./Category";
+import DealHeader from "./DealHeader";
 import Draft from "./Draft";
 import MarkedEmail from "./MarkedEmail";
+import Note from "./Note";
+import Terms from "./Terms";
 import { useMedia } from "./hooks";
 import { AlertIcon, BackIcon, CheckIcon } from "./icons";
-import type { Deal, Finding } from "./types";
+import type { Deal, Email, Finding } from "./types";
 
 const calm = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
@@ -16,15 +18,18 @@ export default function DealView({ deal }: { deal: Deal }) {
   const concerns = deal.findings.filter((finding) => finding.kind !== "fact" && finding.kind !== "good");
   const marked = concerns.filter((finding) => finding.quoted);
   const unmarked = concerns.filter((finding) => !finding.quoted);
+  // A note and its marked words carry the same number, 1 being the most serious.
+  const numbers = new Map(marked.map((finding, index) => [finding.id, index + 1]));
   const chosen = selected ? byId.get(selected) : undefined;
   // Matches the media query in styles.css that puts the notes beside the email.
   const beside = useMedia("(min-width: 71rem)");
 
-  // One quiet line above the email: how many there are, and what the highlighting means.
+  // One quiet line by the email: how many there are, and what the highlighting means.
   const lead = [
     deal.emails.length > 1 ? `${deal.emails.length} emails, newest first.` : "",
-    deal.findings.some((finding) => finding.quoted) ? "Highlighted words are the proof. Tap any underlined or highlighted text to match them up." : "",
+    deal.findings.some((finding) => finding.quoted) ? "Highlighted words are the proof. Tap them, or a note, to match them up." : "",
   ].join(" ").trim();
+  const leadLine = lead && <p className="soft lead">{lead}</p>;
 
   const showWords = (id: string, byKeyboard: boolean) => {
     setSelected(id);
@@ -41,44 +46,24 @@ export default function DealView({ deal }: { deal: Deal }) {
     }
   };
 
-  // A finding is a button when its words are marked in an email, plain text when they aren't.
-  const note = (finding: Finding, content = <>{finding.text}</>) =>
-    finding.quoted ? (
-      <button type="button" id={`note-${finding.id}`} className={`note ${finding.kind}`}
-        aria-pressed={selected === finding.id} onClick={(event) => showWords(finding.id, event.detail === 0)}>
-        {content}
-      </button>
-    ) : (
-      <div id={`note-${finding.id}`} className={`note ${finding.kind}`}>{content}</div>
-    );
+  const noteProps = { selected, onShow: showWords };
 
   const concern = (finding: Finding) => (
     <li key={finding.id}>
-      {note(finding, (
-        <>
-            {finding.kind === "unknown" ? <span className="dash" aria-hidden="true" /> : <AlertIcon />}
-            <span>{finding.text}</span>
-          </>
-        ))}
-      </li>
-    );
+      <Note finding={finding} {...noteProps}>
+        {numbers.has(finding.id) ? (
+          <span className="key">{numbers.get(finding.id)}</span>
+        ) : finding.kind === "unknown" ? (
+          <span className="dash" aria-hidden="true" />
+        ) : (
+          <AlertIcon />
+        )}
+        <span>{finding.text}</span>
+      </Note>
+    </li>
+  );
 
-    const fact = (finding: Finding) => {
-      const split = finding.text.indexOf(": ");
-      const [name, value] = split > 0 ? [finding.text.slice(0, split), finding.text.slice(split + 2)] : ["", finding.text];
-      return (
-        <li key={finding.id}>
-          {note(finding, (
-            <>
-              {name && <span className="term-name">{name}</span>}
-              <span className="term-value">{value}</span>
-            </>
-          ))}
-        </li>
-      );
-    };
-
-    const concernNotes = concerns.length > 0 && (
+  const concernNotes = concerns.length > 0 && (
     <>
       {marked.length > 0 && <ul>{marked.map(concern)}</ul>}
       {unmarked.length > 0 && (
@@ -94,19 +79,26 @@ export default function DealView({ deal }: { deal: Deal }) {
       <h3>{deal.passed !== null ? `${deal.passed} of 5 checks passed` : "Checks passed"}</h3>
       <ul>
         {good.map((finding) => (
-          <li key={finding.id}>{note(finding, <><CheckIcon /><span>{finding.text}</span></>)}</li>
+          <li key={finding.id}>
+            <Note finding={finding} {...noteProps}>
+              <CheckIcon />
+              <span>{finding.text}</span>
+            </Note>
+          </li>
         ))}
       </ul>
     </div>
   );
-  const emails = (
-    <section key="emails" className="emails" aria-label="Email">
-      {lead && <p className="soft lead">{lead}</p>}
-      {deal.emails.map((email) => (
-        <MarkedEmail key={email.id} email={email} findings={byId} selected={selected} onSelect={showNote} />
-      ))}
-    </section>
-  );
+  const emails = (key: string, label: string, list: Email[], intro?: ReactNode) =>
+    list.length > 0 && (
+      <section key={key} className="emails" aria-label={label}>
+        {intro}
+        {list.map((email) => (
+          <MarkedEmail key={email.id} email={email} findings={byId} numbers={numbers}
+            selected={selected} onSelect={showNote} />
+        ))}
+      </section>
+    );
   const notes = (key: string, label: string, content: ReactNode) =>
     content && <section key={key} className="notes" aria-label={label}>{content}</section>;
 
@@ -117,32 +109,24 @@ export default function DealView({ deal }: { deal: Deal }) {
           <BackIcon /> All deals
         </a>
 
-        <header className="deal-head">
-          <h2 tabIndex={-1}>
-            <span className="step-line">
-              <span className="step">{deal.action}</span>
-              {deal.your_call && <span className="your-call">It's your call</span>}
-            </span>
-            <span className="brand">{deal.title}</span>
-          </h2>
-          <p className="verdict">
-            <Category name={deal.category} />
-            {deal.trust_text && (
-              <span className={`trust ${deal.trust}`}>
-                <span className={deal.trust === "no_warning" ? undefined : "hl"}>{deal.trust_text}</span>
-              </span>
-            )}
-          </p>
-          {deal.unread && <p>I couldn't read this email. Please open it yourself.</p>}
-          {deal.pay_change && <p className="pay-change">{deal.pay_change}</p>}
-        </header>
+        <div className="brief">
+          <DealHeader deal={deal} />
+          {facts.length > 0 && <Terms facts={facts} {...noteProps} />}
+        </div>
 
-        {facts.length > 0 && <ul className="terms" aria-label="What they're offering">{facts.map(fact)}</ul>}
-
-        <div className={lead ? "review led" : "review"}>
+        <div className="review">
           {beside
-            ? [emails, notes("all", "Notes", (concernNotes || passedNotes) && <>{concernNotes}{passedNotes}</>)]
-            : [notes("concerns", "Problems and warnings", concernNotes), emails, notes("passed", "Checks", passedNotes)]}
+            ? [
+                emails("emails", "Email", deal.emails),
+                notes("all", "Notes", (leadLine || concernNotes || passedNotes) && <>{leadLine}{concernNotes}{passedNotes}</>),
+              ]
+            : [
+                // On a narrow screen the newest email comes first, with every note right under it.
+                emails("emails", "Email", deal.emails.slice(0, 1), leadLine),
+                notes("concerns", "Problems and warnings", concernNotes),
+                emails("earlier", "Earlier emails", deal.emails.slice(1)),
+                notes("passed", "Checks", passedNotes),
+              ]}
         </div>
 
         <Draft deal={deal} />
