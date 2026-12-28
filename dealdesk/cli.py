@@ -1,4 +1,4 @@
-"""Commands: demo (no key needed), live, evaluate, and web (data for the page)."""
+"""Commands: app (interactive), demo (no key needed), live, evaluate, and web (data for the page)."""
 
 import argparse
 import json
@@ -9,27 +9,29 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from dealdesk import terminal
 from dealdesk.evaluate import Label, baseline_category, check_labels, eval_report_md, score
 from dealdesk.llm import BACKUP_MODEL, MODEL, GeminiClient, KeyRejected, MissingResponse, ReplayClient, cost_usd
-from dealdesk.loading import load_inbox, load_profile
+from dealdesk.loading import load_inbox, load_profile, mask
 from dealdesk.pipeline import Result, run
 from dealdesk.report import drafts_md, results_json, summary_md
 from dealdesk.web import page_json
 
 
-def make_sdk() -> Any:
+def make_sdk(api_key: str | None = None) -> Any:
     from google import genai
     from google.genai import types
 
     # GeminiClient does its own retries, so it knows when to switch to the backup model.
     retries = types.HttpRetryOptions(attempts=1)
-    return genai.Client(http_options=types.HttpOptions(timeout=60_000, retry_options=retries))
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=60_000, retry_options=retries))
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dealdesk", description="Turn brand emails into clear, checked deals.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, text in (("demo", "use saved Gemini responses; no key needed"),
+    for name, text in (("app", "an interactive session, like the web page"),
+                       ("demo", "use saved Gemini responses; no key needed"),
                        ("live", "call Gemini and save to output/live; needs a key in .env"),
                        ("evaluate", "score saved responses against hand-written answers"),
                        ("web", "write the web page's data from saved responses")):
@@ -77,9 +79,32 @@ def _report_unread(result: Result) -> int:
     return 0
 
 
+def _colour() -> bool:
+    """Only for a person at a terminal. Piped text stays exactly as it was."""
+    return sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
+
+
+def _watched_run(inbox: list, profile: Any, client: GeminiClient, own_phone: str | None) -> Result:
+    """A live run with a progress bar that follows the real work."""
+    hide = lambda text: mask(text, profile.email, own_phone)
+    try:
+        with terminal.progress(terminal.console_for(stderr=True), len(inbox), hide) as executor:
+            return run(inbox, profile, client, own_phone, "live", executor)
+    except KeyboardInterrupt:
+        terminal.interrupted()
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     load_dotenv(".env")
+    if args.command == "app":
+        try:
+            app = terminal.App(args.inbox, args.profile, args.saved, args.out, make_sdk)
+        except (OSError, ValueError) as error:
+            print(f"Could not load the input files: {error}", file=sys.stderr)
+            return 1
+        return app.run()
     try:
         profile, inbox = load_profile(args.profile), load_inbox(args.inbox)
     except (OSError, ValueError) as error:
@@ -111,7 +136,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         own_phone = os.environ.get("OWN_PHONE") or None
-        result = run(inbox, profile, client, own_phone, mode)
+        if args.command == "live" and sys.stderr.isatty():
+            result = _watched_run(inbox, profile, client, own_phone)
+        else:
+            result = run(inbox, profile, client, own_phone, mode)
     except KeyRejected:
         print("Gemini rejected the key. Check GEMINI_API_KEY in .env.", file=sys.stderr)
         return 1
@@ -139,7 +167,11 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = summary_md(result, profile)
     _write(result, summary, drafts_md(result, profile), Path(args.out))
-    print(summary)
+    if args.command in ("demo", "live") and _colour():
+        terminal.show_summary(summary, terminal.console_for())
+        print()
+    else:
+        print(summary)
     print(f"{_usage_line(result)}\nSaved to {args.out}/: summary.md, drafts.md, results.json")
     if args.command == "live":
         print(f"Gemini's answers were saved in {args.saved.rstrip('/')}/")

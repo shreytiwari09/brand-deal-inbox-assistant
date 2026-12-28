@@ -1,11 +1,14 @@
 PYTHON ?= python3
 
-.PHONY: demo live test
+.PHONY: app demo live test
 
 .venv/ready: pyproject.toml
 	$(PYTHON) -m venv .venv
 	.venv/bin/pip install --quiet --editable ".[dev]"
 	touch .venv/ready
+
+app: .venv/ready
+	.venv/bin/dealdesk app
 
 demo: .venv/ready
 	.venv/bin/dealdesk demo

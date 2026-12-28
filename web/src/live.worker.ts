@@ -11,7 +11,8 @@ const GEMINI = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
 // The same files the command line runs, minus the ones only it needs.
 const sources = import.meta.glob<string>(
-  ["../../dealdesk/*.py", "!../../dealdesk/cli.py", "!../../dealdesk/evaluate.py"],
+  ["../../dealdesk/*.py", "!../../dealdesk/cli.py", "!../../dealdesk/evaluate.py",
+    "!../../dealdesk/terminal.py"],
   { query: "?raw", import: "default", eager: true },
 );
 

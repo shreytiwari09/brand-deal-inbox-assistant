@@ -27,6 +27,14 @@ make demo
 
 **Try to break it there.** Add or remove emails, change her rates or rules, then run it live with your own Gemini key. There is no server: this same Python code runs in your browser. The key stays in the tab's memory and is sent only to Google. Don't paste private emails, because Google may use free-tier content to improve its products.
 
+**Or use it in the terminal:**
+
+```bash
+make app
+```
+
+This is the web page's flow as a menu. Look at Riya's overview, assess the emails, and open a deal to see the marked words and the draft. You can add or remove emails and change her rates or rules. The untouched sample replays the saved answers with no key. After any change it needs a live run, with the key from `.env` or one you type, which isn't shown or saved. Your changes are kept in `output/app/`, never in `data/`.
+
 `make demo` needs no API key. It replays real Gemini answers saved in `saved/`, and the summary says so. The web page replays the same answers until you run it live. If your default Python is older, use `make demo PYTHON=python3.12`.
 
 To call Gemini yourself:
@@ -96,6 +104,7 @@ I considered two other designs. One big prompt for the whole inbox is quicker to
 | `drafts.py`, `report.py`, `web.py` | Write replies, the summary and the web page's data |
 | `pipeline.py` | Runs the steps in order |
 | `evaluate.py` | Scoring |
+| `terminal.py` | The interactive terminal app, progress and colour |
 | `browser.py` | Lets the same pipeline run inside a web page |
 | `web/` | The web page, in React. It shows what Python decided, and runs the Python with Pyodide for live runs |
 
