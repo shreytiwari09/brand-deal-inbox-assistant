@@ -7,6 +7,7 @@ from dealdesk.deals import terms_from
 from dealdesk.models import (
     Category, Check, Deal, Deliverable, EmailFacts, Flag, NextStep, Profile, ReadEmail, Term, Trust,
 )
+from dealdesk.verify import window_start
 
 Terms = dict[str, Term]
 
@@ -91,7 +92,8 @@ def _check_exclusivity(terms: Terms, profile: Profile) -> tuple[str, str]:
         until = f"{partner.until:%d %b %Y}"
         if posted is None:
             return "not_stated", f"Competes with {partner.brand}. Only possible after {until}, and no posting date is given"
-        if posted <= partner.until:
+        # A window counts from its first day, so part of it can't fall inside the deal.
+        if window_start(terms["post_on"].quote or "", posted) <= partner.until:
             return "fail", f"Clashes with your {partner.brand} deal until {until}"
     elif hits:
         return "not_stated", f"May compete with {partners[hits[0].index].brand}. Please check"

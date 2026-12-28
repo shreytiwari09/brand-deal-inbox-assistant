@@ -42,6 +42,9 @@ MONTH_DAY = re.compile(rf"\b{MONTH}[\s-]*{DAY_RANGE}\b{YEAR}", re.IGNORECASE)
 DAY_ONLY = re.compile(r"\bthe (\d{1,2})(?:st|nd|rd|th)\b")
 MONTH_END = re.compile(rf"\bend of (?:the |this )?(?:month|{MONTH})\b")
 ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+VAGUE_DATE = re.compile(
+    r"\b(?:around|about|roughly|approx\w*|maybe|probably|tentative\w*|ideally|mid|early|late|or)\b"
+)
 NUMERIC_DATE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?\b")
 
 NUMBER_WORDS = {
@@ -198,6 +201,18 @@ def check_date(iso: str, quote: str, received: date) -> bool:
     return False
 
 
+def window_start(quote: str, last: date) -> date:
+    """The first day of a window such as "25 January to 5 February"."""
+    days = [last]
+    for day, month, year in _explicit_dates(_plain(quote)):
+        try:
+            found = date(year or last.year, month, day)
+            days.append(found if year or found <= last else date(last.year - 1, month, day))
+        except ValueError:
+            continue
+    return min(days)
+
+
 def parse_months(text: str) -> list[float]:
     """Lengths of time in months: "90 days" gives 3."""
     return [
@@ -287,6 +302,11 @@ def _check_deal(deal: DealFacts, text: str, received: date) -> list[str]:
             problems.append(_check_fact(name, fact, text))
     for name in ("reply_by", "deliver_by", "post_on"):
         fact = getattr(deal, name)
+        # The model calls "15-25 November" ambiguous, but it is a clear window.
+        if fact.status == "ambiguous" and not fact.check_this and fact.value:
+            quote = _plain(fact.quote)
+            if _explicit_dates(quote) and not VAGUE_DATE.search(quote) and check_date(fact.value, quote, received):
+                fact.status = "stated"
         if fact.status == "stated" and not fact.check_this:
             if not check_date(fact.value or "", fact.quote or "", received):
                 fact.check_this = True

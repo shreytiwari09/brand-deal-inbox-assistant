@@ -35,7 +35,7 @@ HARD = {
 }
 PAYMENT = ("asks_for_payment", "Wants you to pay")  # Hard only if the sender is doubtful.
 SOFT = {
-    "sensitive_info_request": ("sensitive_info_request", "Asks for ID or bank details"),
+    "sensitive_info_request": ("sensitive_info_request", "Asks for private details, such as ID, tax, bank or home address"),
     "pressure": ("pressure", "Pushes you to decide quickly"),
     "claims_past_work": (
         "unverified_history", "Says you've worked together. We can't confirm this"),
