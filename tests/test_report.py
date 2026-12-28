@@ -7,7 +7,7 @@ from dealdesk.llm import ModelError
 from dealdesk.loading import load_profile
 from dealdesk.models import Suspicion, Usage
 from dealdesk.pipeline import run
-from dealdesk.report import clean, drafts_md, results_json, summary_md
+from dealdesk.report import clean, drafts_md, results_json, summary_md, visible
 from tests.helpers import FakeClient, fee, make_deal, make_email, make_facts, stated
 from tests.test_rules import work
 
@@ -113,6 +113,17 @@ def test_failed_email_under_check_before_replying():
 ])
 def test_email_text_is_cleaned(raw, bad):
     assert bad not in clean(raw)
+
+
+def test_control_whitespace_becomes_a_space():
+    assert visible("pay\x0cnow\x0bplease\x85ok\x1b.") == "pay now please ok."
+    assert clean("pay\x0cnow") == "pay now"
+
+
+def test_history_claim_is_not_overstated():
+    facts = make_facts(offer("GlowTech"), suspicions=[Suspicion(kind="claims_past_work", quote="as discussed")])
+    text = summary_md(build(e1=(facts, body_for("GlowTech", 40000, "as discussed"), "a@glowtech.example")), PROFILE)
+    assert "Mentions earlier contact or work. We can't confirm this" in " ".join(text.split())
 
 
 def test_hindi_text_survives():

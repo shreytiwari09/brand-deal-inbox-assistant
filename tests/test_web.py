@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from dealdesk import cli
 from dealdesk.llm import MODEL, ModelError, ReplayClient
 from dealdesk.loading import load_inbox
@@ -173,3 +175,38 @@ def test_web_command_needs_no_key(tmp_path, monkeypatch, capsys):
 def test_unreadable_date_does_not_break_the_export():
     deal = one(make_facts(offer("GlowTech", post_on=stated("soon", "soon"))), body_for("GlowTech", 40000, "soon"))
     assert not [item for item in deal["findings"] if item["text"].startswith("Post")]
+
+
+def test_why_explains_check_first_over_a_failed_check():
+    facts = make_facts(offer("GlowTech", 30000),
+                       suspicions=[Suspicion(kind="sensitive_info_request", quote="send your GST")])
+    deal = one(facts, body_for("GlowTech", 30000, "send your GST"))
+    assert deal["section"] == "check" and deal["findings"][0]["kind"] == "problem"
+    assert deal["why"].startswith("Asks for private details")
+
+
+@pytest.mark.parametrize("missing,why", [
+    (("deliverables", "fee"), "They haven't said what they want or what they'll pay"),
+    (("deliverables",), "They haven't said what they want"),
+    (("fee",), "They haven't said what they'll pay"),
+])
+def test_why_says_what_is_missing_in_a_sentence(missing, why):
+    fields = dict(brand=stated("GlowTech"), deliverables=work(instagram_reel=1), fee=fee(40000),
+                  payment_type="cash", niche_fit="yes")
+    for name in missing:
+        del fields[name]
+    if "fee" in missing:
+        del fields["payment_type"]
+    deal = one(make_facts(make_deal(**fields)), body_for("GlowTech", 40000, "see attached"))
+    assert deal["why"] == why
+    assert finding(deal, "Unclear or missing") and finding(deal, "Mentions an attachment")
+
+
+def test_a_problem_beats_the_missing_sentence():
+    facts = make_facts(make_deal(brand=stated("GlowTech"), fee=fee(None, "no cash"), payment_type="gifting",
+                                 niche_fit="yes"))
+    assert one(facts, "GlowTech no cash")["why"] == "No cash, only free products"
+
+
+def test_unread_email_action():
+    assert one(ModelError("e1", "timeout"), "hello")["action"] == "Open it yourself"

@@ -299,7 +299,7 @@
    "trust": "no_warning",
    "trust_text": "No warning signs found (sender not verified)",
    "passed": 3,
-   "why": "Unclear or missing: what they want you to make, the pay, how long they can use your content, when the content is due",
+   "why": "They haven't said what they want or what they'll pay",
    "findings": [
     {
      "id": "deal-7-f1",
@@ -459,7 +459,7 @@
    "trust": "no_warning",
    "trust_text": "No warning signs found (sender not verified)",
    "passed": 2,
-   "why": "Mentions an attachment, which this tool can't read",
+   "why": "They haven't said what they want or what they'll pay",
    "findings": [
     {
      "id": "deal-13-f1",
@@ -529,7 +529,7 @@
    "trust": "check_first",
    "trust_text": "Check first",
    "passed": 4,
-   "why": "₹10,000 (9%) below your rate",
+   "why": "Asks for private details, such as ID, tax, bank or home address",
    "findings": [
     {
      "id": "deal-1-f1",
@@ -546,7 +546,7 @@
     {
      "id": "deal-1-f3",
      "kind": "warning",
-     "text": "Says you've worked together. We can't confirm this",
+     "text": "Mentions earlier contact or work. We can't confirm this",
      "quoted": true
     },
     {
@@ -747,7 +747,7 @@
    "trust": "check_first",
    "trust_text": "Check first",
    "passed": 2,
-   "why": "₹15,000 (38%) below your rate",
+   "why": "Writes from a free email address, not a company one",
    "findings": [
     {
      "id": "deal-5-f1",

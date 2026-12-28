@@ -45,7 +45,7 @@ interface Inbox {
 Deals are in the same order as the terminal summary. Emails in a deal are newest first.
 
 - `problem`: a failed check, or a hard scam sign. `warning`: any other trust flag or note, a passed deadline, or a newer unclear term. `unknown`: not stated or missing. `good`: a passed check. `fact`: the work, pay, dates and usage terms as stated, for example "Pay: $800".
-- Findings are ordered problem, warning, unknown, good, fact. `why` is the text of the first problem, warning or unknown.
+- Findings are ordered problem, warning, unknown, good, fact. `why` explains the deal's section: in `check` it is the first sender flag; otherwise, if what they want or the pay is missing and nothing is a problem, a short sentence saying so; otherwise the text of the first problem, warning or unknown.
 
 ## Task 1: Terminal wording and the data file (Python)
 

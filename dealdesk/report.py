@@ -54,10 +54,17 @@ class Finding(NamedTuple):
 
 
 def visible(text: object) -> str:
-    """Remove control and invisible formatting characters. Line breaks and tabs stay."""
-    return "".join(
-        char for char in str(text)
-        if char in "\r\n\t" or char in JOINERS or unicodedata.category(char) not in ("Cc", "Cf"))
+    """Remove control and invisible formatting characters. Line breaks and tabs stay.
+
+    Other control characters that act as spaces, such as a form feed, become one.
+    """
+    kept = []
+    for char in str(text):
+        if char in "\r\n\t" or char in JOINERS or unicodedata.category(char) not in ("Cc", "Cf"):
+            kept.append(char)
+        elif char.isspace():
+            kept.append(" ")
+    return "".join(kept)
 
 
 def clean(text: object) -> str:
@@ -189,6 +196,8 @@ def match_findings(result: DealResult) -> list[Finding]:
 
 def action(result: DealResult) -> str:
     """The next step in words."""
+    if result.unread:
+        return "Open it yourself"
     if result.next_step == "ignore" and result.category == "scam_or_phishing":
         return "Don't reply until you've checked the sender yourself"
     return STEPS[result.next_step]
