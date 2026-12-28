@@ -50,7 +50,7 @@ This is after the fixes. `.venv/bin/dealdesk evaluate` lists every mistake.
 
 ## How stable it is
 
-I ran the first version five more times. The category score was 13 or 14 each time, and the grouping never changed. Two things did change between runs:
+I ran the first version five more times. The category score was 13 or 14 each time, and the grouping never changed. I didn't keep those runs in the repo. Two things did change between runs:
 - E-07 moved between `spam` and `scam_or_phishing`.
 - The Dew Lab next step moved between `negotiate` and `ask_for_details`.
 

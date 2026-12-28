@@ -221,3 +221,9 @@ def test_why_is_the_reason_the_summary_gives():
     reason = why(result.deals[0], {result.deals[0].deal.id: "GlowTech"})
     assert reason == "₹10,000 (25%) below your rate"
     assert f"GlowTech: negotiate. {reason}" in summary_md(result, PROFILE)
+
+
+def test_free_products_are_shown_as_the_pay():
+    facts = make_facts(make_deal(brand=stated("GlowTech"), fee=fee(None, "no cash"), payment_type="gifting"))
+    deal = export((facts, "GlowTech: free kit, no cash", "a@glowtech.example", "Free kit"))["deals"][0]
+    assert "Pay: Free products, no cash" in [f["text"] for f in deal["findings"] if f["kind"] == "fact"]

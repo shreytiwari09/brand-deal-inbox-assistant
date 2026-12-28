@@ -400,6 +400,12 @@
      "kind": "fact",
      "text": "Work: 1 Reel + 2 Stories",
      "quoted": true
+    },
+    {
+     "id": "deal-8-f7",
+     "kind": "fact",
+     "text": "Pay: Free products, no cash",
+     "quoted": false
     }
    ],
    "emails": [
@@ -511,7 +517,7 @@
      ]
     }
    ],
-   "draft": "Hi,\n\nThanks for reaching out. Could you tell me what content you need (for example, one Reel), the fee, the posting date and how long you would use the content, including in paid ads?\n\nBest,\nRiya",
+   "draft": "Hi,\n\nThanks for reaching out. Could you put the main details from the brief in the email itself? Could you tell me what content you need (for example, one Reel), the fee, the posting date and how long you would use the content, including in paid ads?\n\nBest,\nRiya",
    "unread": false
   },
   {
@@ -557,48 +563,54 @@
     },
     {
      "id": "deal-1-f5",
-     "kind": "good",
-     "text": "Fits your niche",
+     "kind": "warning",
+     "text": "Check with the brand before you send any private details",
      "quoted": false
     },
     {
      "id": "deal-1-f6",
      "kind": "good",
-     "text": "No clash with your current deals",
+     "text": "Fits your niche",
      "quoted": false
     },
     {
      "id": "deal-1-f7",
      "kind": "good",
-     "text": "Follows your content rules",
+     "text": "No clash with your current deals",
      "quoted": false
     },
     {
      "id": "deal-1-f8",
      "kind": "good",
-     "text": "Ad use is within your 3 months",
-     "quoted": true
+     "text": "Follows your content rules",
+     "quoted": false
     },
     {
      "id": "deal-1-f9",
-     "kind": "fact",
-     "text": "Work: 2 Reels + 3 Stories",
+     "kind": "good",
+     "text": "Ad use is within your 3 months",
      "quoted": true
     },
     {
      "id": "deal-1-f10",
      "kind": "fact",
-     "text": "Pay: ₹1,00,000",
+     "text": "Work: 2 Reels + 3 Stories",
      "quoted": true
     },
     {
      "id": "deal-1-f11",
      "kind": "fact",
-     "text": "Post between: 15 Nov and 25 Nov",
+     "text": "Pay: ₹1,00,000",
      "quoted": true
     },
     {
      "id": "deal-1-f12",
+     "kind": "fact",
+     "text": "Post between: 15 Nov and 25 Nov",
+     "quoted": true
+    },
+    {
+     "id": "deal-1-f13",
      "kind": "fact",
      "text": "Use of your content: 3 months paid usage",
      "quoted": true
@@ -633,7 +645,7 @@
       {
        "text": "2 reels",
        "findings": [
-        "deal-1-f9"
+        "deal-1-f10"
        ]
       },
       {
@@ -643,7 +655,7 @@
       {
        "text": "3 stories",
        "findings": [
-        "deal-1-f9"
+        "deal-1-f10"
        ]
       },
       {
@@ -653,7 +665,7 @@
       {
        "text": "15-25 November",
        "findings": [
-        "deal-1-f11"
+        "deal-1-f12"
        ]
       },
       {
@@ -664,7 +676,7 @@
        "text": "INR 1,00,000",
        "findings": [
         "deal-1-f1",
-        "deal-1-f10"
+        "deal-1-f11"
        ]
       },
       {
@@ -674,8 +686,8 @@
       {
        "text": "3 months paid usage",
        "findings": [
-        "deal-1-f8",
-        "deal-1-f12"
+        "deal-1-f9",
+        "deal-1-f13"
        ]
       },
       {
@@ -729,7 +741,7 @@
      ]
     }
    ],
-   "draft": "Hi Arjun,\n\nThanks for the offer. Could someone from the brand also confirm that you're handling this campaign?\n\nBest,\nRiya",
+   "draft": "Hi Arjun,\n\nThanks for the offer. Could someone from the brand also confirm that you're handling this campaign? My usual rate for this work is ₹1,10,000. Could you match that?\n\nBest,\nRiya",
    "unread": false
   },
   {
@@ -838,7 +850,7 @@
      ]
     }
    ],
-   "draft": "Hi,\n\nThanks for the offer. Could you tell me the posting date and how long you would use the content, including in paid ads? Could you also confirm this from your official company email address?\n\nBest,\nRiya",
+   "draft": "Hi,\n\nThanks for the offer. Could you tell me the posting date and how long you would use the content, including in paid ads? Could you also confirm this from your official company email address? My usual rate for this work is ₹40,000. Could you match that?\n\nBest,\nRiya",
    "unread": false
   },
   {

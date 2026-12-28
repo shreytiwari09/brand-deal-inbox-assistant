@@ -18,11 +18,14 @@ DO     Negotiate (your call) → draft ready
 You need Python 3.11 or newer.
 
 ```bash
-git clone <this repo> && cd <the new folder>
+git clone https://github.com/shreytiwari09/brand-deal-inbox-assistant.git
+cd brand-deal-inbox-assistant
 make demo
 ```
 
-`make demo` needs no API key. It replays real Gemini answers saved in `saved/`, and the summary says so. If your default Python is older, use `make demo PYTHON=python3.12`.
+**Or just look:** [the same results as a web page](https://shreytiwari09.github.io/brand-deal-inbox-assistant/). Open a deal to see the exact words behind each finding, highlighted in the email.
+
+`make demo` needs no API key. It replays real Gemini answers saved in `saved/`, and the summary says so. The web page uses the same answers. If your default Python is older, use `make demo PYTHON=python3.12`.
 
 To call Gemini yourself:
 
@@ -30,6 +33,23 @@ To call Gemini yourself:
 cp .env.example .env    # then add your GEMINI_API_KEY
 make live
 ```
+
+`make live` keeps its answers in `output/live/`, so it can't damage the demo.
+
+**Try your own emails.** Put them in a file such as `my_inbox.json`:
+
+```json
+[{"id": "1", "received_at": "2026-11-12T10:00:00+05:30", "from": "Asha <asha@brand.example>",
+  "subject": "Reel for our launch", "body": "Hi Riya, we'd like 1 reel for Rs 35,000 by 28 November."}]
+```
+
+```bash
+.venv/bin/dealdesk live --inbox my_inbox.json
+```
+
+Dates are checked against "today" in `data/creator_profile.json`, which is 12 November 2026.
+
+**Are the demo results hardcoded?** No. Each file in `saved/` is one raw Gemini answer, stored under a fingerprint of the exact request. Everything after that, from checking quotes to choosing the next step, runs again each time. Change one word of an email in `data/inbox.json` and `make demo` stops, because no saved answer matches it.
 
 | Output file | What's in it |
 |---|---|
@@ -61,7 +81,7 @@ I considered two other designs. One big prompt for the whole inbox is quicker to
 - It can lower an email's trust level but never raise it.
 - Lookalike addresses, such as `rnicrosoft` for Microsoft, are caught in code.
 - An email with a serious scam sign, a free address or an unexplained domain can't change another sender's deal. An agency that names itself and writes from a matching domain can, but the summary says "Agency link not confirmed".
-- Drafts are rejected if they contain links, unknown amounts, contact details or a commitment.
+- Drafts are rejected if they contain links, unknown amounts or contact details. A check for wording that commits her to a deal catches common phrases, not all of them, so she should read each draft before sending it.
 
 **Where the code is**
 
@@ -71,9 +91,10 @@ I considered two other designs. One big prompt for the whole inbox is quicker to
 | `verify.py` | Check facts against the email |
 | `deals.py` | Group emails and track terms |
 | `trust.py`, `rules.py` | Decide |
-| `drafts.py`, `report.py` | Write replies and the summary |
+| `drafts.py`, `report.py`, `web.py` | Write replies, the summary and the web page's data |
 | `pipeline.py` | Runs the steps in order |
 | `evaluate.py` | Scoring |
+| `web/` | The web page, in React. It only displays what Python decided |
 
 The full design is in [spec.md](spec.md), and my decisions are in [DECISIONS.md](DECISIONS.md).
 
@@ -112,7 +133,7 @@ Measured on the 15 emails with `gemini-3.5-flash-lite`, at Google's prices on 28
 | Cost, including drafts | about $0.002 | about $2 a day |
 | Gemini calls | about 1.6 | about 1,600 a day |
 
-**Time.** A call usually takes 2 to 5 seconds when Gemini isn't limiting requests. During my runs, Gemini often made calls wait, because of rate limits and high demand on Google's side. The full inbox took between 2 and 6 minutes, mostly waiting.
+**Time.** In the saved run, half of the 24 calls took under 6 seconds. The other half were slower, up to 136 seconds, because Gemini was limiting requests or overloaded and the tool waited and retried. The full inbox took between 2 and 6 minutes across my runs.
 
 **At 1,000 emails a day,** cost isn't the problem. These are:
 - **Rate limits and outages.** My key slowed down after about 15 calls in a minute. At that speed, a day's emails would take nearly 2 hours. It would need a paid key with higher limits, and a queue that spreads out the work.
@@ -137,4 +158,5 @@ I built this with Claude Code, following a plan, design, build and test process.
 - **I chose** the main design, Python and Gemini, how to treat low offers, free products and unsure emails, and what to leave out. Several of these were options Claude laid out. `DECISIONS.md` says who suggested what.
 - **I wrote** the expected answers for the 15 emails, plus 7 test emails of my own.
 - **A separate Claude agent reviewed the code** before the first real run. It found serious bugs, such as misreading "Rs.40,000".
+- **Claude agents also built the web page.** Before submitting, I had another agent, which hadn't seen the earlier discussion, judge the project against the task. It found a bug where a failed live run wiped the demo's saved answers.
 - **A second Claude model checked my labels** by labelling the emails without seeing mine. Every change is listed in [eval/LABEL_REVIEW.md](eval/LABEL_REVIEW.md).

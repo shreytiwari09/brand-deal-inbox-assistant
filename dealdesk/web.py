@@ -62,6 +62,9 @@ def _quoted_facts(result: DealResult) -> list[tuple[Finding, list[str]]]:
         add("deliverables", f"Work: {_work(terms)}", [item.quote for item in terms["deliverables"].value])
     if "fee" in terms and terms["fee"].value.amount is not None:
         add("fee", f"Pay: {_pay(terms, result.value_inr)}", [terms["fee"].quote])
+    elif "payment_type" in terms and terms["payment_type"].value == "gifting":
+        pay = _pay(terms, None)
+        add("payment_type", f"Pay: {pay[0].upper()}{pay[1:]}", [terms["payment_type"].quote])
     for name, label in DATE_LABELS.items():
         term = terms.get(name)
         last = _date(term.value) if term else None
