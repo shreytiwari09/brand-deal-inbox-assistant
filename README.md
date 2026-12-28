@@ -2,16 +2,33 @@
 
 Reads a creator's brand emails and tells her what each one is, what the deal says, what's risky and what to do next. It drafts replies but never sends anything.
 
-```text
-AuralBuds · 1 Reel · $800 (about ₹67,200) · next date 30 Nov
-FROM   influence@auralbuds.com
-TRUST  No warning signs found (sender not verified)
-MATCH  4 of 5 checks passed
-       ✗ Wants to use your content forever; you include 3 months
-         "perpetual usage rights across all media, including whitelisting on your handle
-         for ads"
-DO     Negotiate (your call) → draft ready
-```
+**[Open the web page](https://shreytiwari09.github.io/brand-deal-inbox-assistant/)**, or run `make demo`. Neither needs an API key.
+
+## Contents
+
+1. [See it](#see-it): the web page and the terminal app
+2. [Run it](#run-it): the commands, and how to try your own emails
+3. [Design and architecture](#design-and-architecture-gemini-reads-python-decides): how it works, following one real email
+4. [How to check it against your review points](#how-to-check-it-against-your-review-points)
+   - [Correctness](#1-correctness-does-it-handle-the-tricky-emails-sensibly)
+   - [Judgment](#2-judgment-ai-where-it-helps-deterministic-code-where-it-must-be-right)
+   - [Evaluation](#3-evaluation-do-you-know-how-good-it-is)
+   - [Product sense](#4-product-sense-would-a-creator-trust-and-use-the-output)
+   - [Code and README](#5-code-and-readme-can-another-engineer-run-and-extend-it)
+5. [Evaluation](#evaluation): the scores, and what it gets wrong
+6. [Cost and time](#cost-and-time): per email, and at 1,000 emails a day
+7. [With another week](#with-another-week): what I'd build next
+8. [How I used AI coding tools](#how-i-used-ai-coding-tools)
+
+## See it
+
+**The web page.** The highlighted words are the proof behind each finding.
+
+[![The web page showing the AuralBuds deal: negotiate, because they want to use her content forever](docs/images/web-page.png)](https://shreytiwari09.github.io/brand-deal-inbox-assistant/)
+
+**The terminal app,** `make app`, showing the same deal and its draft reply.
+
+<img src="docs/images/terminal-app.png" alt="The terminal app showing the AuralBuds deal, its checks, the marked email and the draft reply" width="650">
 
 ## Run it
 
@@ -68,6 +85,87 @@ Dates are checked against "today" in `data/creator_profile.json`, which is 12 No
 | `output/results.json` | Every fact, quote, flag and decision |
 
 `make test` runs the tests. `.venv/bin/dealdesk evaluate` scores the saved answers against my labels.
+
+## Design and architecture: Gemini reads, Python decides
+
+It's a fixed pipeline: the same six steps, in the same order, every time. Gemini handles language. Python handles anything with one right answer.
+
+```mermaid
+flowchart TD
+    inbox["Inbox<br>15 emails"] --> clean
+    clean["1. Clean<br>hide her private details"] --> read
+    read["2. Read<br>pull out facts, with quotes"] --> check
+    check["3. Check<br>is each quote really there?"] --> group
+    group["4. Group<br>emails into deals, latest terms"] --> decide
+    profile["Riya's profile<br>rates, rules, current deals"] --> decide
+    profile -. "niche, rules and brand deals" .-> read
+    decide["5. Decide<br>trust, five checks, next step"] --> draft
+    draft["6. Draft<br>word the reply"] --> out
+    out["Summary and drafts<br>terminal or web page"] --> riya["Riya decides<br>nothing is sent"]
+
+    classDef gemini fill:#ffe45c,stroke:#8a6d00,color:#1a1a1a
+    classDef python fill:#dbe4ff,stroke:#1b2260,color:#1a1a1a
+    classDef plain fill:#f4f4f4,stroke:#777777,color:#1a1a1a
+    class read,draft gemini
+    class clean,check,group,decide python
+    class inbox,profile,out,riya plain
+```
+
+**Yellow is Gemini, blue is Python.** Python also checks each draft before Riya sees it.
+
+**Follow one real email through it.** Chai & Co wrote in Hindi, using English letters: *"Hum aapke saath ek Instagram reel karna chahte hain. Budget 25k hai."*
+
+| Step | What happens to it |
+|---|---|
+| 1. Clean | There's nothing private in the text, so it goes through unchanged |
+| 2. Read | Gemini finds the brand, one Instagram Reel and ₹25,000, and quotes "Budget 25k hai" |
+| 3. Check | Python confirms that quote is in the email, and that "25k" means 25,000 |
+| 4. Group | No other email is about this deal, so it stays on its own |
+| 5. Decide | Python finds the pay is ₹15,000 (38%) below her rate, and that it came from a free Gmail address. Next step: ask for details |
+| 6. Draft | Gemini words a reply that asks for the missing details and a company email address, and states her usual rate |
+
+**The web page, `make demo` and `make app` all use this same pipeline.** There's no server or database. The web page shows saved results, and runs the Python inside the browser for a live run.
+
+**The steps in detail**
+
+| Step | Who | What happens |
+|---|---|---|
+| 1. Clean | Python | Separates old quoted replies and hides the creator's own email, plus her phone number if `OWN_PHONE` is set |
+| 2. Read | Gemini, one call per email, and a second if a check fails | Pulls out facts, each with an exact quote |
+| 3. Check | Python | Confirms each quote is in the email, and that amounts and dates match their quotes |
+| 4. Group | Python; Gemini only for unclear matches | Joins emails about one deal and keeps the latest terms |
+| 5. Decide | Python | Trust level, five checks against her profile, flags and next step |
+| 6. Draft | Gemini, one call per reply, and a second if a check fails | Words a reply from points Python chose. It never sees the original email |
+
+**Why this split.** Emails are messy, and one of the 15 is in Hindi written in English letters, so a model reads them. Rates, dates and exclusivity have one right answer, so code checks them. Code can also be tested, and each decision can be traced to a rule.
+
+I considered two other designs. One big prompt for the whole inbox is quicker to build, but its mistakes are hard to trace. An agent with tools is more flexible, but less predictable and riskier with untrusted email.
+
+**When Gemini is busy or down.** The tool waits and retries for about a minute, then switches to an older, cheaper model, `gemini-3.1-flash-lite`, for the rest of that run. If that fails too, the email is shown as "I couldn't read this", so nothing is lost.
+
+**Safety**
+- Gemini has no tools. It can't send, open, pay or change anything.
+- It can lower an email's trust level but never raise it.
+- Lookalike addresses, such as `rnicrosoft` for Microsoft, are caught in code.
+- An email with a serious scam sign, a free address or an unexplained domain can't change another sender's deal. An agency that names itself and writes from a matching domain can, but the deal then shows "Check first" and a warning to ask the brand.
+- Drafts are rejected if they contain links, unknown amounts or contact details. A check for wording that commits her to a deal catches common phrases, not all of them, so she should read each draft before sending it.
+
+**Where the code is**
+
+| File | Job |
+|---|---|
+| `loading.py`, `reader.py`, `llm.py` | Clean, read, and call Gemini |
+| `verify.py` | Check facts against the email |
+| `deals.py` | Group emails and track terms |
+| `trust.py`, `rules.py` | Decide |
+| `drafts.py`, `report.py`, `web.py` | Write replies, the summary and the web page's data |
+| `pipeline.py` | Runs the steps in order |
+| `evaluate.py` | Scoring |
+| `terminal.py` | The interactive terminal app, progress and colour |
+| `browser.py` | Lets the same pipeline run inside a web page |
+| `web/` | The web page, in React. It shows what Python decided, and runs the Python with Pyodide for live runs |
+
+The full design is in [spec.md](spec.md).
 
 ## How to check it against your review points
 
@@ -152,47 +250,6 @@ For example, to warn her when a brand wants to move to a chat app, add this to `
 ```
 
 I tried this in a separate copy. The deal then shows "Check first", all the tests still passed, and the scores didn't change. It needs no new Gemini answers, because no sample email mentions a chat app. If a change alters what Gemini is asked, including the points for a draft, `make demo` stops and asks for a live run.
-
-## Design: Gemini reads, Python decides
-
-| Step | Who | What happens |
-|---|---|---|
-| 1. Clean | Python | Separates old quoted replies and hides the creator's own email, plus her phone number if `OWN_PHONE` is set |
-| 2. Read | Gemini, one call per email, and a second if a check fails | Pulls out facts, each with an exact quote |
-| 3. Check | Python | Confirms each quote is in the email, and that amounts and dates match their quotes |
-| 4. Group | Python; Gemini only for unclear matches | Joins emails about one deal and keeps the latest terms |
-| 5. Decide | Python | Trust level, five checks against her profile, flags and next step |
-| 6. Draft | Gemini, one call per reply, and a second if a check fails | Words a reply from points Python chose. It never sees the original email |
-
-**Why this split.** Emails are messy, and one of the 15 is in Hindi written in English letters, so a model reads them. Rates, dates and exclusivity have one right answer, so code checks them. Code can also be tested, and each decision can be traced to a rule.
-
-I considered two other designs. One big prompt for the whole inbox is quicker to build, but its mistakes are hard to trace. An agent with tools is more flexible, but less predictable and riskier with untrusted email.
-
-**When Gemini is busy or down.** The tool waits and retries for about a minute, then switches to an older, cheaper model, `gemini-3.1-flash-lite`, for the rest of that run. If that fails too, the email is shown as "I couldn't read this", so nothing is lost.
-
-**Safety**
-- Gemini has no tools. It can't send, open, pay or change anything.
-- It can lower an email's trust level but never raise it.
-- Lookalike addresses, such as `rnicrosoft` for Microsoft, are caught in code.
-- An email with a serious scam sign, a free address or an unexplained domain can't change another sender's deal. An agency that names itself and writes from a matching domain can, but the deal then shows "Check first" and a warning to ask the brand.
-- Drafts are rejected if they contain links, unknown amounts or contact details. A check for wording that commits her to a deal catches common phrases, not all of them, so she should read each draft before sending it.
-
-**Where the code is**
-
-| File | Job |
-|---|---|
-| `loading.py`, `reader.py`, `llm.py` | Clean, read, and call Gemini |
-| `verify.py` | Check facts against the email |
-| `deals.py` | Group emails and track terms |
-| `trust.py`, `rules.py` | Decide |
-| `drafts.py`, `report.py`, `web.py` | Write replies, the summary and the web page's data |
-| `pipeline.py` | Runs the steps in order |
-| `evaluate.py` | Scoring |
-| `terminal.py` | The interactive terminal app, progress and colour |
-| `browser.py` | Lets the same pipeline run inside a web page |
-| `web/` | The web page, in React. It shows what Python decided, and runs the Python with Pyodide for live runs |
-
-The full design is in [spec.md](spec.md).
 
 ## Evaluation
 
