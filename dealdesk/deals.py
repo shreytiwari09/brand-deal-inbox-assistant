@@ -30,12 +30,14 @@ class Match(BaseModel):
     reason: str
 
 
-def _name(term: Term | Fact | None) -> str:
+def company_name(text: str) -> str:
     """A name reduced to what matters, so "GlowTech India Pvt Ltd" equals "Glowtech"."""
-    if term is None or not term.value or term.check_this:
-        return ""
-    words = re.findall(r"[^\W_]+", term.value.casefold())
+    words = re.findall(r"[^\W_]+", text.casefold())
     return "".join([w for w in words if w not in COMPANY_WORDS] or words)
+
+
+def _name(term: Term | Fact | None) -> str:
+    return company_name(term.value) if term and term.value and not term.check_this else ""
 
 
 def _sender(read: ReadEmail) -> str:

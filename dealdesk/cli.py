@@ -1,6 +1,7 @@
-"""Commands: demo (no key needed) and live."""
+"""Commands: demo (no key needed), live, and evaluate."""
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from dealdesk.evaluate import Label, baseline_category, check_labels, eval_report_md, score
 from dealdesk.llm import MODEL, GeminiClient, MissingResponse, ReplayClient, cost_usd
 from dealdesk.loading import load_inbox, load_profile
 from dealdesk.pipeline import Result, run
@@ -24,12 +26,15 @@ def make_sdk() -> Any:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dealdesk", description="Turn brand emails into clear, checked deals.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, text in (("demo", "use saved Gemini responses; no key needed"), ("live", "call Gemini; needs a key in .env")):
+    for name, text in (("demo", "use saved Gemini responses; no key needed"), ("live", "call Gemini; needs a key in .env"),
+                       ("evaluate", "score saved responses against hand-written answers")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--inbox", default="data/inbox.json")
         command.add_argument("--profile", default="data/creator_profile.json")
         command.add_argument("--saved", default="saved", help="folder for Gemini's saved responses")
         command.add_argument("--out", default="output")
+        if name == "evaluate":
+            command.add_argument("--labels", default="eval/expected.json")
     return parser
 
 
@@ -57,6 +62,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Could not load the input files: {error}", file=sys.stderr)
         return 1
 
+    labels = []
+    if args.command == "evaluate":
+        try:
+            labels = [Label.model_validate(item) for item in json.loads(Path(args.labels).read_text(encoding="utf-8"))]
+        except (OSError, ValueError) as error:
+            print(f"Could not load the labels: {error}", file=sys.stderr)
+            return 1
+        problems = check_labels(labels, [email.id for email in inbox])
+        if problems:
+            print("Fix these labels before scoring:\n- " + "\n- ".join(problems), file=sys.stderr)
+            return 1
+
     if args.command == "live":
         if not os.environ.get("GEMINI_API_KEY"):
             print("No Gemini key found. Copy .env.example to .env and add your key, "
@@ -72,6 +89,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"There is no saved response for {error.label}. The inbox or the prompt has changed since the "
               "responses were saved. Run `dealdesk live` with a Gemini key to create new ones.", file=sys.stderr)
         return 1
+
+    if args.command == "evaluate":
+        answers = {label.id: label.category for label in labels}
+        baseline = sum(baseline_category(email) == answers[email.id] for email in inbox)
+        report = eval_report_md(score(result, labels), baseline, result.mode)
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+        (Path(args.out) / "evaluation.md").write_text(report, encoding="utf-8")
+        print(report)
+        return 0
 
     summary = summary_md(result, profile)
     _write(result, summary, drafts_md(result, profile), Path(args.out))

@@ -183,6 +183,14 @@ def check_date(iso: str, quote: str, received: date) -> bool:
     return False
 
 
+def parse_months(text: str) -> list[float]:
+    """Lengths of time in months: "90 days" gives 3."""
+    return [
+        (int(n) if n.isdigit() else NUMBER_WORDS[n.lower()]) * MONTHS_PER[unit.lower()]
+        for n, unit in LENGTH.findall(_plain(text)) if unit in MONTHS_PER
+    ]
+
+
 def _check_usage(deal: DealFacts) -> str | None:
     fact = deal.usage_rights
     if fact.status == "not_stated":
@@ -195,11 +203,7 @@ def _check_usage(deal: DealFacts) -> str | None:
         fact.check_this = True
         return "usage_rights: quote does not say the use is unlimited"
     if deal.usage_months is not None:
-        lengths = [
-            (int(n) if n.isdigit() else NUMBER_WORDS[n]) * MONTHS_PER[unit]
-            for n, unit in LENGTH.findall(quote) if unit in MONTHS_PER
-        ]
-        if not any(abs(length - deal.usage_months) < 0.2 for length in lengths):
+        if not any(abs(length - deal.usage_months) < 0.2 for length in parse_months(quote)):
             fact.check_this = True
             return "usage_rights: length does not match its quote"
     return None

@@ -9,7 +9,9 @@ from pydantic import BaseModel
 from dealdesk.deals import group, terms_at
 from dealdesk.drafts import draft_reply
 from dealdesk.llm import CallUsage, ModelClient
-from dealdesk.models import Category, Check, Deal, Email, Flag, NextStep, Profile, ReadEmail, Term, Trust
+from dealdesk.models import (
+    Category, Check, Deal, Email, EmailFacts, Flag, NextStep, Profile, ReadEmail, Term, Trust, TrustLevel,
+)
 from dealdesk.reader import read_email
 from dealdesk.rules import categorise, fee_ratio, flags, match_checks, next_step, value_inr
 from dealdesk.trust import assess
@@ -45,6 +47,9 @@ class EmailResult(BaseModel):
     reason: str
     deal_ids: list[str]
     problems: list[str]
+    trust: TrustLevel | None
+    flags: list[str]
+    facts: EmailFacts | None
 
 
 class Result(BaseModel):
@@ -61,6 +66,14 @@ def _must_pay(trust: Trust | None) -> bool:
 def _email_category(read: ReadEmail, deal: Deal, profile: Profile) -> Category:
     terms = terms_at(deal, read.email.id)
     return categorise(read, terms, match_checks(terms, profile, _must_pay(read.trust)))
+
+
+def _email_flags(read: ReadEmail, deal: Deal, profile: Profile) -> set[str]:
+    """The flags as they stood when this email arrived."""
+    trust = read.trust or Trust()
+    then = deal.model_copy(update={"terms": terms_at(deal, read.email.id), "trust": trust})
+    checks = match_checks(then.terms, profile, _must_pay(trust))
+    return {flag.code for flag in flags(then, checks, profile, _email_category(read, deal, profile))}
 
 
 def _next_deadline(terms: dict[str, Term], today: date) -> date | None:
@@ -126,6 +139,8 @@ def run(
             category=min(categories, key=CATEGORY_ORDER.index),
             reason=item.facts.reason if item.facts else "Could not be read",
             deal_ids=[deal.id for deal in own], problems=item.problems,
+            trust=item.trust.level if item.trust else None, facts=item.facts,
+            flags=sorted(set().union(*(_email_flags(item, deal, profile) for deal in own))),
         ))
     results.sort(key=lambda r: _order(r, profile.today))
     return Result(mode=mode, deals=results, emails=emails, usage=sorted(client.usage, key=lambda u: u.label))
