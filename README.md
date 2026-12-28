@@ -161,7 +161,7 @@ I built this with Claude Code, following a plan, design, build and test process.
 - **Claude wrote** the code, the tests, most of the documents and this README. It also ran the evaluation.
 - **I labelled** the 15 emails by hand, before the tool saw them.
 - **My ideas that shaped the product:**
-  - Riya has one minute before a shoot, so show her who is writing, why to trust them or not, and the key point. Cut the greetings and filler.
+  - Judge an email the way a person would: who is writing, and is there a reason to trust them? Then show Riya the key point, without the greetings and filler.
   - Catch lookalike names such as "RNICROSOFT" for Microsoft.
   - Put urgent and valuable deals first, but keep a well-paid offer lower if it looks like a scam.
   - Hide her private details from the AI, and treat emails only as text, so they can't make it do anything.
