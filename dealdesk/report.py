@@ -7,11 +7,13 @@ from datetime import date
 from typing import NamedTuple
 
 from dealdesk.models import Deal, Fee, Flag, Profile, Term
-from dealdesk.pipeline import DealResult, Result
+from dealdesk.pipeline import DUE_SOON, DealResult, Result
 from dealdesk.rules import inr, missing_details, newer_unclear
 from dealdesk.trust import HARD, PAYMENT
 
 WIDTH = 88
+TODAY_LIMIT = 5
+KIND_ORDER = ["problem", "warning", "unknown", "good", "fact"]
 INDENT = " " * 7
 SECTIONS = [
     ("attention", "Needs attention"), ("check", "Check before replying"),
@@ -203,6 +205,60 @@ def action(result: DealResult) -> str:
     return STEPS[result.next_step]
 
 
+def why(result: DealResult, titles: dict[str, str]) -> str | None:
+    """The one line that says why the deal is in its section. The summary and the page both show it."""
+    if result.unread:
+        return "I couldn't read this email. Please open it yourself"
+    if result.category == "spam":
+        return None
+    notes, flags, links = trust_findings(result, titles)
+    found = flags + notes + links + change_findings(result.deal) + match_findings(result)
+    serious = [(item.kind, clean(item.text).rstrip("."))
+               for item in sorted(found, key=lambda item: KIND_ORDER.index(item.kind))
+               if item.kind in ("problem", "warning", "unknown")]
+    if result.section == "check":
+        warnings = {clean(flag.text).rstrip(".") for flag in flags}
+        if flag := next((text for _, text in serious if text in warnings), None):
+            return flag
+    offer = result.category != "scam_or_phishing"
+    if offer and result.next_step != "decline" and not any(kind == "problem" for kind, _ in serious):
+        missing = missing_details(result.deal.terms)
+        asked = (("what they want you to make", "what they want"), ("the pay", "what they'll pay"))
+        gaps = [words for detail, words in asked if detail in missing]
+        if gaps:
+            return f"They haven't said {' or '.join(gaps)}"
+    return serious[0][1] if serious else None
+
+
+def _today_line(result: DealResult, titles: dict[str, str]) -> str:
+    """One deal as a line: who, what to do, why, and the next date."""
+    line = f"{titles[result.deal.id]}: {action(result).lower()}."
+    if result.unread:
+        return line
+    if reason := why(result, titles):
+        line += f" {_short(reason)}"
+    if result.due and result.category != "spam":
+        line += f" (next date {_day(result.due)})"
+    return line
+
+
+def _today(result: Result, titles: dict[str, str], today: date) -> list[str]:
+    """What to do today: deals due soon first, then in the summary's order. Likely scams are left out."""
+    items = [item for key in ("attention", "check") for item in result.deals
+             if item.section == key and item.category != "scam_or_phishing"]
+    if not items:
+        return ["Nothing needs you today."]
+
+    def soonest(item: DealResult) -> date:
+        return item.due if item.due and item.due <= today + DUE_SOON else date.max
+
+    items.sort(key=soonest)  # A stable sort, so the rest keep their order.
+    lines = [f"{number}. {_today_line(item, titles)}" for number, item in enumerate(items[:TODAY_LIMIT], 1)]
+    if (more := len(items) - TODAY_LIMIT) > 0:
+        lines += ["", f"And {more} more below."]
+    return ["\n".join(lines)]
+
+
 def _title(result: DealResult, subjects: dict[str, str]) -> str:
     brand = result.deal.terms.get("brand")
     if brand and brand.value:
@@ -279,6 +335,7 @@ def summary_md(result: Result, profile: Profile) -> str:
                  f"{count['check']} to check first, {quick} quick repl{'y' if quick == 1 else 'ies'}.")
     if result.mode == "saved":
         parts.append("_Demo: built from saved Gemini responses, not a live run._")
+    parts += ["## Today", *_today(result, titles, profile.today)]
     for key, heading in SECTIONS:
         items = [item for item in result.deals if item.section == key]
         if items:

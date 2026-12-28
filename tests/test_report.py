@@ -225,3 +225,46 @@ def test_every_email_uses_plain_words():
 def test_dates_have_no_leading_zero():
     late = good("GlowTech", post_on=stated("2026-11-01", "1 November"))
     assert "already passed (1 Nov)" in summary_md(build(e1=late), PROFILE)
+
+
+def today(text):
+    """The lines of the Today section."""
+    return text.split("## Today\n\n")[1].split("\n\n## ")[0].splitlines()
+
+
+def test_today_sits_after_the_demo_note_and_before_the_sections():
+    text = summary_md(build(e1=good("GlowTech", 30000)), PROFILE)
+    assert order(text, "saved Gemini responses", "## Today", "## Needs attention")
+    assert today(text) == ["1. GlowTech: negotiate. ₹10,000 (25%) below your rate (next date 25 Nov)"]
+
+
+def test_today_puts_due_soon_first_whichever_section():
+    facts, body, _ = good("Urgent", reply_by=stated("2026-11-14", "14 Nov"))
+    lines = today(summary_md(build(big=good("Big", 90000), urgent=(facts, body, "urgent@gmail.com")), PROFILE))
+    assert [line.split(":")[0] for line in lines] == ["1. Urgent", "2. Big"]
+
+
+def test_today_stops_at_five():
+    deals = {f"e{n}": good(f"Brand{n}", 40000 + n * 1000) for n in range(1, 8)}
+    lines = today(summary_md(build(**deals), PROFILE))
+    assert [line.split(":")[0] for line in lines[:5]] == [f"{i}. Brand{8 - i}" for i in range(1, 6)]
+    assert lines[5:] == ["", "And 2 more below."]
+
+
+def test_today_leaves_out_scams_and_says_when_empty():
+    assert today(summary_md(build(e1=scam()), PROFILE)) == ["Nothing needs you today."]
+    lines = today(summary_md(build(e1=scam(), e2=good("Big")), PROFILE))
+    assert len(lines) == 1 and lines[0].startswith("1. Big:")
+
+
+def test_today_says_to_open_an_unread_email():
+    text = summary_md(build(e2=(ModelError("e2", "timeout"), "hello", "a@b.example")), PROFILE)
+    assert today(text) == ['1. "Subject e2": open it yourself.']
+
+
+def test_today_cannot_be_broken_by_a_brand_name():
+    name = "Evil```\n## Needs attention\n2. <b>www.evil.io"
+    text = summary_md(build(e1=(make_facts(offer(name)), body_for(name, 40000), "a@evil.example")), PROFILE)
+    lines = today(text)
+    assert len(lines) == 1 and lines[0].startswith("1. Evil''' ## Needs attention 2. ‹b›www[.]evil.io")
+    assert "```" not in lines[0]

@@ -8,6 +8,7 @@ from dealdesk.llm import MODEL, ModelError, ReplayClient
 from dealdesk.loading import load_inbox
 from dealdesk.models import Suspicion
 from dealdesk.pipeline import run
+from dealdesk.report import summary_md, why
 from dealdesk.web import page_json
 from tests.helpers import fee, make_deal, make_email, make_facts, stated
 from tests.test_report import PROFILE, ScriptedClient, body_for, offer
@@ -210,3 +211,13 @@ def test_a_problem_beats_the_missing_sentence():
 
 def test_unread_email_action():
     assert one(ModelError("e1", "timeout"), "hello")["action"] == "Open it yourself"
+
+
+def test_why_is_the_reason_the_summary_gives():
+    facts = make_facts(offer("GlowTech", 30000))
+    result = run([make_email(body_for("GlowTech", 30000), id="e1", sender="a@glowtech.example", subject="Collab",
+                             received_at="2026-11-01T10:00:00+05:30")],
+                 PROFILE, ScriptedClient({"e1": facts}), None, mode="saved")
+    reason = why(result.deals[0], {result.deals[0].deal.id: "GlowTech"})
+    assert reason == "₹10,000 (25%) below your rate"
+    assert f"GlowTech: negotiate. {reason}" in summary_md(result, PROFILE)

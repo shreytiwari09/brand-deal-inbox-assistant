@@ -7,13 +7,11 @@ from dealdesk.loading import mask
 from dealdesk.models import Email, Profile
 from dealdesk.pipeline import DealResult, Result
 from dealdesk.report import (
-    CATEGORIES, SECTIONS, TRUST, Finding, _address, _day, _pay, _pay_change, _short, _title, _work, action,
-    change_findings, clean, match_findings, trust_findings, visible,
+    CATEGORIES, KIND_ORDER, SECTIONS, TRUST, Finding, _address, _day, _pay, _pay_change, _short, _title, _work, action,
+    change_findings, clean, match_findings, trust_findings, visible, why,
 )
-from dealdesk.rules import missing_details
 from dealdesk.verify import DATE_RANGE, _plain, window_start
 
-KIND_ORDER = ["problem", "warning", "unknown", "good", "fact"]
 DATE_LABELS = {"reply_by": "Reply by", "deliver_by": "Deliver by", "post_on": "Post by"}
 
 
@@ -110,22 +108,6 @@ def _findings(result: DealResult, titles: dict[str, str], offer: bool) -> list[t
     return sorted(found, key=lambda pair: KIND_ORDER.index(pair[0].kind))
 
 
-def _why(result: DealResult, findings: list[dict], titles: dict[str, str], offer: bool) -> str | None:
-    """The line for the list: why the deal is in its section."""
-    serious = [item for item in findings if item["kind"] in ("problem", "warning", "unknown")]
-    if result.section == "check":
-        flags = {clean(flag.text).rstrip(".") for flag in trust_findings(result, titles)[1]}
-        if flag := next((item["text"] for item in serious if item["text"] in flags), None):
-            return flag
-    if offer and result.next_step != "decline" and not any(item["kind"] == "problem" for item in serious):
-        missing = missing_details(result.deal.terms)
-        asked = (("what they want you to make", "what they want"), ("the pay", "what they'll pay"))
-        gaps = [words for detail, words in asked if detail in missing]
-        if gaps:
-            return f"They haven't said {' or '.join(gaps)}"
-    return serious[0]["text"] if serious else None
-
-
 def _deal(
     result: DealResult, titles: dict[str, str], emails: dict[str, Email], profile: Profile, own_phone: str | None,
 ) -> dict:
@@ -164,7 +146,7 @@ def _deal(
         "step": result.next_step, "action": action(result), "your_call": result.your_call,
         "trust": None if spam else deal.trust.level, "trust_text": None if spam else TRUST[deal.trust.level],
         "passed": sum(check.result == "pass" for check in result.checks) if offer else None,
-        "why": _why(result, findings, titles, offer),
+        "why": why(result, titles),
         "findings": findings,
         "emails": [{
             "id": email.id, "from": _address(email.sender), "date": _day(email.received_at),

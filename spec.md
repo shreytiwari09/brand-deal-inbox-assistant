@@ -106,7 +106,7 @@ English, short, no greeting filler. Labelled "DRAFT, NOT SENT". Python adds Riya
 A negotiation draft may state her normal rate for the exact deliverables asked for. It is the only profile fact a draft may include. Even an `accept` draft shows interest and asks for written terms.
 
 ## Summary for Riya
-One line at the top if there is a likely scam. Then:
+One line at the top if there is a likely scam, then a "Today" list of at most five deals to act on. Then:
 1. **Needs attention:** next step is `accept`, `negotiate` or `ask_for_details`, with no warning signs. Deals whose nearest stated deadline is from today to 3 days ahead (12-15 November) come first, then the rest by value in INR. Unknown values come last.
 2. **Check before replying:** trust is "Check first", or a call failed. This wins over sections 1 and 3.
 3. **Quick replies:** next step is `decline`.
