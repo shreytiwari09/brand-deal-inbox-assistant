@@ -1,6 +1,7 @@
 """Turn one email into checked facts."""
 
 import json
+import re
 
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.loading import PrivateDataError, assert_masked, mask, split_quoted
@@ -74,6 +75,22 @@ def _payload(email: Email, profile: Profile, problems: list[str]) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1)
 
 
+AGENCY_WORDS = re.compile(
+    r"\b(?:agency|agencies|talent|management|media|marketing|pr|communications|partners|network|influencers?)\b",
+    re.IGNORECASE,
+)
+
+
+def _fill_missing_brand(facts: EmailFacts) -> EmailFacts:
+    """If the only company named is the sender's own, it is the brand, unless it is an agency."""
+    for deal in facts.deals:
+        company = deal.sender_org
+        if (deal.brand.value is None and company.status == "stated" and not company.check_this
+                and not AGENCY_WORDS.search(company.value or "")):
+            deal.brand = company.model_copy()
+    return facts
+
+
 def _keep_warnings(chosen: EmailFacts, other: EmailFacts) -> EmailFacts:
     """A second answer may fix a date, but it must not lose a warning from the first."""
     serious = {*HARD, "asks_for_payment"}
@@ -114,7 +131,8 @@ def read_email(
         payload = _payload(hidden, profile, problems)
         assert_masked(payload, profile.email, own_phone)
         answer = _drop_creator_as_contact(client.ask(SYSTEM, payload, EmailFacts, email.id), profile)
-        return verify(answer, hidden)
+        facts, problems = verify(answer, hidden)
+        return _fill_missing_brand(facts), problems
 
     try:
         facts, problems = attempt([])

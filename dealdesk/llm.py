@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import re
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
@@ -77,6 +79,18 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
     return simplify(full)
 
 
+RETRY_WAITS = (20, 60)  # Seconds. Per-minute limits need up to a minute to clear.
+TEMPORARY_CODES = {408, 429, 500, 502, 503, 504, 529}
+
+
+def _is_temporary(error: Exception) -> bool:
+    code = getattr(error, "status_code", None)
+    if code is not None:
+        return code in TEMPORARY_CODES
+    return isinstance(error, (TimeoutError, ConnectionError)) or bool(
+        re.search(r"Timeout|Connection", type(error).__name__))
+
+
 def _saved_path(folder: Path, model: str, system: str, payload: str, schema: type[BaseModel]) -> Path:
     # Any change to the request gives a new name, so an outdated answer is never reused.
     request = json.dumps([model, system, payload, strict_schema(schema)], sort_keys=True)
@@ -84,8 +98,8 @@ def _saved_path(folder: Path, model: str, system: str, payload: str, schema: typ
 
 
 class GeminiClient:
-    def __init__(self, model: str, save_dir: str | Path, sdk: Any):
-        self.model, self.save_dir, self.sdk = model, Path(save_dir), sdk
+    def __init__(self, model: str, save_dir: str | Path, sdk: Any, sleep: Callable[[float], None] = time.sleep):
+        self.model, self.save_dir, self.sdk, self.sleep = model, Path(save_dir), sdk, sleep
         self.usage: list[CallUsage] = []
 
     def ask(self, system: str, payload: str, schema: type[Answer], label: str) -> Answer:
@@ -100,25 +114,32 @@ class GeminiClient:
         self._save(path, {"model": self.model, "usage": usage.model_dump(), "answer": answer.model_dump()})
         return answer
 
+    def _send(self, system: str, payload: str, schema: type[BaseModel]) -> Any:
+        return self.sdk.interactions.create(
+            model=self.model,
+            store=False,
+            system_instruction=system,
+            input=payload,
+            generation_config={"thinking_level": "minimal", "max_output_tokens": 4096},
+            response_format={
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": strict_schema(schema),
+            },
+        )
+
     def _call(
         self, system: str, payload: str, schema: type[Answer], label: str
     ) -> tuple[Answer, CallUsage]:
-        started = time.perf_counter()
-        try:
-            response = self.sdk.interactions.create(
-                model=self.model,
-                store=False,
-                system_instruction=system,
-                input=payload,
-                generation_config={"thinking_level": "minimal", "max_output_tokens": 4096},
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": strict_schema(schema),
-                },
-            )
-        except Exception as error:  # The SDK has already retried network problems.
-            raise ModelError(label, f"request failed ({type(error).__name__})") from error
+        for wait in (*RETRY_WAITS, None):
+            started = time.perf_counter()
+            try:
+                response = self._send(system, payload, schema)
+                break
+            except Exception as error:  # The SDK has already made a few quick retries.
+                if wait is None or not _is_temporary(error):
+                    raise ModelError(label, f"request failed ({type(error).__name__})") from error
+                self.sleep(wait)
         seconds = round(time.perf_counter() - started, 2)
         if response.status != "completed":
             raise ModelError(label, f"answer was {response.status}")

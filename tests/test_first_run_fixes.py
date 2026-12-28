@@ -97,3 +97,13 @@ def test_window_starting_inside_exclusivity_still_clashes(value, quote, result):
         "exclusivity_hits": Term(value=[RuleHit(index=0, quote="phone")], email_id="e1"),
     }
     assert next(c.result for c in match_checks(terms, PROFILE) if c.name == "exclusivity") == result
+
+
+@pytest.mark.parametrize("sender_org,brand", [
+    ("FitWell", "FitWell"), ("Brightline Agency", None), ("Orbit Talent Management", None), ("Pulse Media", None),
+])
+def test_only_company_named_is_the_brand_unless_it_is_an_agency(sender_org, brand):
+    email = make_email(f"Hi Riya, brief attached. - {sender_org}")
+    answer = make_facts(make_deal(sender_org=stated(sender_org)))
+    facts, _ = read_email(email, PROFILE, FakeClient(answer), None)
+    assert facts.deals[0].brand.value == brand
