@@ -21,9 +21,9 @@ const remember = (finished: boolean) => {
 };
 
 /** How far the replay has got: how many emails are assessed, or null before it starts. */
-export function useRun(total: number, openedDeal: boolean) {
+export function useRun(total: number, openedDeal: boolean, pristine: boolean) {
   // A link straight to a deal shows everything, with no run to sit through.
-  const [done, setDone] = useState<number | null>(() => (openedDeal || remembered() ? total : null));
+  const [done, setDone] = useState<number | null>(() => (openedDeal || (pristine && remembered()) ? total : null));
   const running = done !== null && done < total;
   const finished = done === total;
 
@@ -44,8 +44,12 @@ export function useRun(total: number, openedDeal: boolean) {
     setDone(still ? total : 0);
   };
   const skip = () => setDone(total);
+  const reset = () => {
+    remember(false);
+    setDone(null);
+  };
 
-  return { done, total, running, finished, start, skip };
+  return { done, total, running, finished, start, skip, reset };
 }
 
 export type Run = ReturnType<typeof useRun>;

@@ -12,5 +12,5 @@ export function foundLine(inbox: Inbox): string {
   const count = (id: string) => inbox.deals.filter((deal) => deal.section === id).length;
   const parts = inbox.sections.map((section) => `${section.title}: ${count(section.id)}.`);
   const scams = inbox.scam_emails;
-  return `${inbox.emails_read} emails, ${inbox.deals.length} deals. ${parts.join(" ")} ${scams} likely ${plural(scams, "scam", "scams")}.`;
+  return `${inbox.emails_read} ${plural(inbox.emails_read, "email", "emails")}, ${inbox.deals.length} ${plural(inbox.deals.length, "deal", "deals")}. ${parts.join(" ")} ${scams} likely ${plural(scams, "scam", "scams")}.`;
 }

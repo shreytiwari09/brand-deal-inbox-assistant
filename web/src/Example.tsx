@@ -2,7 +2,7 @@ import { AlertIcon } from "./icons";
 import type { Inbox } from "./types";
 
 /** One real finding beside the sentence that proves it, taken from the data. */
-export default function Example({ inbox }: { inbox: Inbox }) {
+export default function Example({ inbox, linked }: { inbox: Inbox; linked: boolean }) {
   for (const deal of inbox.deals) {
     for (const finding of deal.findings.filter((f) => f.kind === "problem" && f.quoted)) {
       for (const { body } of deal.emails) {
@@ -23,9 +23,11 @@ export default function Example({ inbox }: { inbox: Inbox }) {
                 <AlertIcon />
                 <span>{finding.text}</span>
               </p>
-              <a className="text-link" href={`#${deal.id}`}>
-                See it in the {deal.title} email
-              </a>
+              {linked && (
+                <a className="text-link" href={`#${deal.id}`}>
+                  See it in the {deal.title} email
+                </a>
+              )}
             </figcaption>
           </figure>
         );
