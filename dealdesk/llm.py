@@ -11,7 +11,11 @@ from typing import Any, Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 MODEL = "gemini-3.5-flash-lite"
-USD_PER_MILLION = {"input": 0.30, "output": 2.50}  # Google's price, 28 Dec 2026. Thinking counts as output.
+BACKUP_MODEL = "gemini-3.1-flash-lite"  # Used only if the main model keeps failing. Google may retire it from May 2027.
+USD_PER_MILLION = {  # Google's (input, output) prices, 28 Dec 2026. Thinking counts as output.
+    MODEL: (0.30, 2.50),
+    BACKUP_MODEL: (0.25, 1.50),
+}
 PYTHON_ONLY_FIELDS = {"check_this"}
 
 Answer = TypeVar("Answer", bound=BaseModel)
@@ -19,6 +23,7 @@ Answer = TypeVar("Answer", bound=BaseModel)
 
 class CallUsage(BaseModel):
     label: str
+    model: str = MODEL
     input_tokens: int
     output_tokens: int
     thinking_tokens: int
@@ -26,11 +31,11 @@ class CallUsage(BaseModel):
 
 
 def cost_usd(usage: list[CallUsage]) -> float:
-    return sum(
-        call.input_tokens * USD_PER_MILLION["input"]
-        + (call.output_tokens + call.thinking_tokens) * USD_PER_MILLION["output"]
-        for call in usage
-    ) / 1_000_000
+    total = 0.0
+    for call in usage:
+        input_price, output_price = USD_PER_MILLION[call.model]
+        total += call.input_tokens * input_price + (call.output_tokens + call.thinking_tokens) * output_price
+    return total / 1_000_000
 
 
 class ModelError(Exception):
@@ -79,7 +84,7 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
     return simplify(full)
 
 
-RETRY_WAITS = (20, 60)  # Seconds. Per-minute limits need up to a minute to clear.
+RETRY_WAITS = (5, 20, 40)  # Seconds. Together just over a minute, so a per-minute limit can clear.
 TEMPORARY_CODES = {408, 429, 500, 502, 503, 504, 529}
 
 
@@ -98,8 +103,11 @@ def _saved_path(folder: Path, model: str, system: str, payload: str, schema: typ
 
 
 class GeminiClient:
-    def __init__(self, model: str, save_dir: str | Path, sdk: Any, sleep: Callable[[float], None] = time.sleep):
-        self.model, self.save_dir, self.sdk, self.sleep = model, Path(save_dir), sdk, sleep
+    def __init__(
+        self, model: str, save_dir: str | Path, sdk: Any,
+        sleep: Callable[[float], None] = time.sleep, backup: str | None = None,
+    ):
+        self.model, self.save_dir, self.sdk, self.sleep, self.backup = model, Path(save_dir), sdk, sleep, backup
         self.usage: list[CallUsage] = []
 
     def ask(self, system: str, payload: str, schema: type[Answer], label: str) -> Answer:
@@ -111,12 +119,12 @@ class GeminiClient:
             self._save(path, {"model": self.model, "label": label, "error": error.reason})
             raise
         self.usage.append(usage)
-        self._save(path, {"model": self.model, "usage": usage.model_dump(), "answer": answer.model_dump()})
+        self._save(path, {"model": usage.model, "usage": usage.model_dump(), "answer": answer.model_dump()})
         return answer
 
-    def _send(self, system: str, payload: str, schema: type[BaseModel]) -> Any:
+    def _send(self, model: str, system: str, payload: str, schema: type[BaseModel]) -> Any:
         return self.sdk.interactions.create(
-            model=self.model,
+            model=model,
             store=False,
             system_instruction=system,
             input=payload,
@@ -131,15 +139,20 @@ class GeminiClient:
     def _call(
         self, system: str, payload: str, schema: type[Answer], label: str
     ) -> tuple[Answer, CallUsage]:
-        for wait in (*RETRY_WAITS, None):
+        # Try the main model, waiting longer each time. Then do the same with the backup.
+        plan = [(self.model, wait) for wait in (*RETRY_WAITS, 0)]
+        if self.backup:
+            plan += [(self.backup, wait) for wait in (*RETRY_WAITS, 0)]
+        for attempt, (model, wait) in enumerate(plan, start=1):
             started = time.perf_counter()
             try:
-                response = self._send(system, payload, schema)
+                response = self._send(model, system, payload, schema)
                 break
-            except Exception as error:  # The SDK has already made a few quick retries.
-                if wait is None or not _is_temporary(error):
+            except Exception as error:
+                if attempt == len(plan) or not _is_temporary(error):
                     raise ModelError(label, f"request failed ({type(error).__name__})") from error
-                self.sleep(wait)
+                if wait:
+                    self.sleep(wait)
         seconds = round(time.perf_counter() - started, 2)
         if response.status != "completed":
             raise ModelError(label, f"answer was {response.status}")
@@ -150,6 +163,7 @@ class GeminiClient:
         tokens = response.usage
         return answer, CallUsage(
             label=label,
+            model=model,
             input_tokens=tokens.total_input_tokens or 0,
             output_tokens=tokens.total_output_tokens or 0,
             thinking_tokens=tokens.total_thought_tokens or 0,

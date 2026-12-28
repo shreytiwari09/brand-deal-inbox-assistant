@@ -10,7 +10,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from dealdesk.evaluate import Label, baseline_category, check_labels, eval_report_md, score
-from dealdesk.llm import MODEL, GeminiClient, MissingResponse, ReplayClient, cost_usd
+from dealdesk.llm import BACKUP_MODEL, MODEL, GeminiClient, MissingResponse, ReplayClient, cost_usd
 from dealdesk.loading import load_inbox, load_profile
 from dealdesk.pipeline import Result, run
 from dealdesk.report import drafts_md, results_json, summary_md
@@ -20,7 +20,9 @@ def make_sdk() -> Any:
     from google import genai
     from google.genai import types
 
-    return genai.Client(http_options=types.HttpOptions(timeout=60_000))
+    # GeminiClient does its own retries, so it knows when to switch to the backup model.
+    retries = types.HttpRetryOptions(attempts=1)
+    return genai.Client(http_options=types.HttpOptions(timeout=60_000, retry_options=retries))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -49,8 +51,10 @@ def _usage_line(result: Result) -> str:
     seconds = sorted(call.seconds for call in result.usage)
     if not seconds:
         return "No Gemini calls."
+    backup = sum(call.model == BACKUP_MODEL for call in result.usage)
+    note = f" {backup} used the backup model, {BACKUP_MODEL}." if backup else ""
     return (f"{len(seconds)} Gemini calls, about ${cost_usd(result.usage):.4f} in total. "
-            f"Time per call: {seconds[len(seconds) // 2]:.1f}s typical, {seconds[-1]:.1f}s slowest.")
+            f"Time per call: {seconds[len(seconds) // 2]:.1f}s typical, {seconds[-1]:.1f}s slowest.{note}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -81,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"Reading {len(inbox)} emails with Gemini. This can take a few minutes if your key has a "
               "low per-minute limit.", file=sys.stderr)
-        client, mode = GeminiClient(MODEL, args.saved, make_sdk()), "live"
+        client, mode = GeminiClient(MODEL, args.saved, make_sdk(), backup=BACKUP_MODEL), "live"
     else:
         client, mode = ReplayClient(MODEL, args.saved), "saved"
 

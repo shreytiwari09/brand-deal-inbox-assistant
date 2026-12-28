@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from dealdesk.llm import GeminiClient, MissingResponse, ModelError, ReplayClient, strict_schema
+from dealdesk.llm import BACKUP_MODEL, MODEL, CallUsage, GeminiClient, MissingResponse, ModelError, ReplayClient, cost_usd, strict_schema
 from dealdesk.models import EmailFacts
 
 ANSWER = EmailFacts(suggested_category="spam", reason="bulk mail")
@@ -119,7 +119,7 @@ def test_gives_up_after_the_last_wait(tmp_path):
     sdk = FlakySDK(*[Failure(500)] * 10)
     with pytest.raises(ModelError):
         GeminiClient("model-x", tmp_path, sdk, sleep=lambda _: None).ask("sys", "payload", EmailFacts, "email_01")
-    assert len(sdk.requests) == 3
+    assert len(sdk.requests) == 4
 
 
 @pytest.mark.parametrize("code", [400, 401, 403])
@@ -128,3 +128,50 @@ def test_permanent_failure_is_not_repeated(tmp_path, code):
     with pytest.raises(ModelError):
         GeminiClient("model-x", tmp_path, sdk, sleep=lambda _: None).ask("sys", "payload", EmailFacts, "email_01")
     assert len(sdk.requests) == 1
+
+
+def with_backup(tmp_path, sdk):
+    return GeminiClient("main", tmp_path, sdk, sleep=lambda _: None, backup="backup")
+
+
+def test_backup_model_answers_when_the_main_one_keeps_failing(tmp_path):
+    sdk = FlakySDK(*[Failure(503)] * 4)
+    client = with_backup(tmp_path, sdk)
+    assert client.ask("sys", "payload", EmailFacts, "email_01") == ANSWER
+    assert [request["model"] for request in sdk.requests] == ["main"] * 4 + ["backup"]
+    assert client.usage[0].model == "backup"
+
+
+def test_backup_answer_replays_in_the_demo(tmp_path):
+    with_backup(tmp_path, FlakySDK(*[Failure(503)] * 4)).ask("sys", "payload", EmailFacts, "email_01")
+    replay = ReplayClient("main", tmp_path)
+    assert replay.ask("sys", "payload", EmailFacts, "email_01") == ANSWER
+    assert replay.usage[0].model == "backup"
+
+
+def test_backup_not_used_when_the_main_model_recovers(tmp_path):
+    sdk = FlakySDK(Failure(503))
+    with_backup(tmp_path, sdk).ask("sys", "payload", EmailFacts, "email_01")
+    assert {request["model"] for request in sdk.requests} == {"main"}
+
+
+def test_backup_not_used_for_a_bad_key(tmp_path):
+    sdk = FlakySDK(Failure(401))
+    with pytest.raises(ModelError):
+        with_backup(tmp_path, sdk).ask("sys", "payload", EmailFacts, "email_01")
+    assert len(sdk.requests) == 1
+
+
+def test_fails_only_after_both_models(tmp_path):
+    sdk = FlakySDK(*[Failure(503)] * 20)
+    with pytest.raises(ModelError):
+        with_backup(tmp_path, sdk).ask("sys", "payload", EmailFacts, "email_01")
+    assert [request["model"] for request in sdk.requests] == ["main"] * 4 + ["backup"] * 4
+
+
+def test_cost_uses_each_models_own_price():
+    def used(model):
+        return CallUsage(label="a", model=model, input_tokens=1_000_000, output_tokens=1_000_000, thinking_tokens=0, seconds=1)
+
+    assert cost_usd([used(MODEL)]) == pytest.approx(2.80)
+    assert cost_usd([used(BACKUP_MODEL)]) == pytest.approx(1.75)
