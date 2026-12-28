@@ -2,14 +2,14 @@
   "model": "gemini-3.5-flash-lite",
   "usage": {
     "label": "E-13",
-    "input_tokens": 1250,
-    "output_tokens": 78,
+    "input_tokens": 1315,
+    "output_tokens": 77,
     "thinking_tokens": 0,
-    "seconds": 1.32
+    "seconds": 33.1
   },
   "answer": {
     "suggested_category": "spam",
-    "reason": "The email is a weekly newsletter about creator economy trends with no brand deal offer.",
+    "reason": "This email is a newsletter containing industry trends rather than a brand deal offer.",
     "reason_quote": "Top 10 trends this week: short-form video keeps growing, brand budgets rise in Q4, and more.",
     "deals": [],
     "suspicions": []

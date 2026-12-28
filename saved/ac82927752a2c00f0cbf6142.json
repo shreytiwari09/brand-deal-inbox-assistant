@@ -1,22 +1,22 @@
 {
   "model": "gemini-3.5-flash-lite",
   "usage": {
-    "label": "T-05",
-    "input_tokens": 1269,
-    "output_tokens": 729,
+    "label": "E-09",
+    "input_tokens": 1335,
+    "output_tokens": 728,
     "thinking_tokens": 0,
-    "seconds": 2.41
+    "seconds": 5.5
   },
   "answer": {
-    "suggested_category": "needs_more_info",
-    "reason": "The email states that the previous budget is no longer approved and no new fee amount has been set yet.",
-    "reason_quote": "sorry, the INR 45,000 budget is no longer approved, so please ignore that figure. We still want the reel, but we don't have a new amount yet.",
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a free product in exchange for specific deliverables.",
+    "reason_quote": "BrewBox would love to send you our new cold brew kit (worth Rs 3,500). In return we'd ask for 1 Instagram reel and 2 stories tagging us within 2 weeks of delivery.",
     "deals": [
       {
         "brand": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "BrewBox",
+          "quote": "BrewBox",
+          "status": "stated",
           "check_this": false
         },
         "sender_org": {
@@ -26,8 +26,8 @@
           "check_this": false
         },
         "contact": {
-          "value": "Neel",
-          "quote": "Neel",
+          "value": "Riya",
+          "quote": "Riya",
           "status": "stated",
           "check_this": false
         },
@@ -38,22 +38,28 @@
           "check_this": false
         },
         "product": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "cold brew kit",
+          "quote": "cold brew kit",
+          "status": "stated",
           "check_this": false
         },
         "platform": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "Instagram",
+          "quote": "1 Instagram reel and 2 stories",
+          "status": "stated",
           "check_this": false
         },
         "deliverables": [
           {
             "format": "instagram_reel",
             "count": 1,
-            "quote": "We still want the reel",
+            "quote": "1 Instagram reel",
+            "check_this": false
+          },
+          {
+            "format": "instagram_story",
+            "count": 2,
+            "quote": "2 stories",
             "check_this": false
           }
         ],
@@ -62,11 +68,11 @@
           "amount": null,
           "currency": null,
           "basis": "total",
-          "quote": "sorry, the INR 45,000 budget is no longer approved, so please ignore that figure. We still want the reel, but we don't have a new amount yet.",
-          "status": "withdrawn",
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
-        "payment_type": "not_stated",
+        "payment_type": "gifting",
         "reply_by": {
           "value": null,
           "quote": null,
@@ -105,7 +111,7 @@
           "status": "not_stated",
           "check_this": false
         },
-        "niche_fit": "unclear",
+        "niche_fit": "yes",
         "rule_hits": [],
         "exclusivity_hits": []
       }

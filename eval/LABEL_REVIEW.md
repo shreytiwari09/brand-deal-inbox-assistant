@@ -6,9 +6,9 @@
 4. Claude compared the two sets. It changed an answer only if it contradicted the guide or the email's own facts. Judgment calls stayed as I wrote them.
 5. All of this was committed before the tool was run on any of these emails.
 
-`expected.json` holds the checked answers. Scores are reported against both sets.
+`expected.json` holds the corrected answers. All main scores use these.
 
-**A limit to know about:** the tool was built from the same guide, so correcting labels towards the guide can also help the tool's score. That is why the score against my original labels is reported next to it.
+**A limit to know about:** the tool was built from the same guide, so correcting labels towards the guide can also help the tool's score. That is why the README also states the score against my uncorrected labels.
 
 ## Changed
 

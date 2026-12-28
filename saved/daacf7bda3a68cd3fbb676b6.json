@@ -1,28 +1,28 @@
 {
   "model": "gemini-3.5-flash-lite",
   "usage": {
-    "label": "E-09",
-    "input_tokens": 1270,
-    "output_tokens": 729,
+    "label": "E-05",
+    "input_tokens": 1339,
+    "output_tokens": 749,
     "thinking_tokens": 0,
-    "seconds": 2.67
+    "seconds": 3.92
   },
   "answer": {
-    "suggested_category": "deal_offer",
-    "reason": "The email offers a free cold brew kit in exchange for an Instagram reel and two stories.",
-    "reason_quote": "BrewBox would love to send you our new cold brew kit (worth Rs 3,500). In return we'd ask for 1 Instagram reel and 2 stories tagging us within 2 weeks of delivery.",
+    "suggested_category": "not_a_fit",
+    "reason": "The offer violates the content rule against promoting fantasy-sports apps.",
+    "reason_quote": "LuckyPlay11 is India's fastest growing fantasy cricket app.",
     "deals": [
       {
         "brand": {
-          "value": "BrewBox",
-          "quote": "BrewBox",
+          "value": "LuckyPlay11",
+          "quote": "LuckyPlay11",
           "status": "stated",
           "check_this": false
         },
         "sender_org": {
-          "value": "BrewBox",
-          "quote": "BrewBox",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "contact": {
@@ -38,41 +38,41 @@
           "check_this": false
         },
         "product": {
-          "value": "cold brew kit",
-          "quote": "cold brew kit",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "platform": {
-          "value": "Instagram",
-          "quote": "Instagram reel",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "deliverables": [
           {
             "format": "instagram_reel",
-            "count": 1,
-            "quote": "1 Instagram reel",
+            "count": 2,
+            "quote": "2 reels",
             "check_this": false
           },
           {
-            "format": "instagram_story",
-            "count": 2,
-            "quote": "2 stories",
+            "format": "youtube_integration",
+            "count": 1,
+            "quote": "a YouTube shoutout",
             "check_this": false
           }
         ],
         "deliverables_change": "full",
         "fee": {
-          "amount": null,
-          "currency": null,
+          "amount": 300000.0,
+          "currency": "INR",
           "basis": "total",
-          "quote": null,
-          "status": "not_stated",
+          "quote": "Rs 3,00,000",
+          "status": "stated",
           "check_this": false
         },
-        "payment_type": "gifting",
+        "payment_type": "cash",
         "reply_by": {
           "value": null,
           "quote": null,
@@ -112,7 +112,13 @@
           "check_this": false
         },
         "niche_fit": "unclear",
-        "rule_hits": [],
+        "rule_hits": [
+          {
+            "index": 0,
+            "quote": "LuckyPlay11 is India's fastest growing fantasy cricket app.",
+            "check_this": false
+          }
+        ],
         "exclusivity_hits": []
       }
     ],

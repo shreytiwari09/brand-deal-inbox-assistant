@@ -1,68 +1,74 @@
 {
   "model": "gemini-3.5-flash-lite",
   "usage": {
-    "label": "T-06",
-    "input_tokens": 1283,
-    "output_tokens": 753,
+    "label": "E-11",
+    "input_tokens": 1365,
+    "output_tokens": 836,
     "thinking_tokens": 0,
-    "seconds": 5.23
+    "seconds": 102.35
   },
   "answer": {
     "suggested_category": "deal_offer",
-    "reason": "The email offers a clear paid sponsorship deal with specific deliverables, fee, and usage rights.",
-    "reason_quote": "Hi Riya, we'd like 1 Instagram reel for our 2027 planner by 28 November. We'll pay INR 42,000, with 3 months of paid-ad use.",
+    "reason": "The email offers a paid partnership for a skincare brand detailing deliverables, fee, usage rights, and timelines.",
+    "reason_quote": "I'm coordinating the SPF serum campaign: 2 reels + 3 stories, 15-25 November, INR 1,00,000, 3 months paid usage.",
     "deals": [
       {
         "brand": {
-          "value": "Paperfinch",
-          "quote": "Paperfinch",
+          "value": "Dew Lab",
+          "quote": "Dew Lab",
           "status": "stated",
           "check_this": false
         },
         "sender_org": {
-          "value": "Paperfinch",
-          "quote": "Paperfinch",
+          "value": "Brightside Agency",
+          "quote": "Brightside Agency",
           "status": "stated",
           "check_this": false
         },
         "contact": {
-          "value": "Isha",
-          "quote": "Isha",
+          "value": "Arjun",
+          "quote": "Arjun",
           "status": "stated",
           "check_this": false
         },
         "campaign": {
-          "value": "2027 planner launch",
-          "quote": "2027 planner launch",
+          "value": "SPF serum campaign",
+          "quote": "SPF serum campaign",
           "status": "stated",
           "check_this": false
         },
         "product": {
-          "value": "2027 planner",
-          "quote": "2027 planner",
+          "value": "SPF serum",
+          "quote": "SPF serum",
           "status": "stated",
           "check_this": false
         },
         "platform": {
-          "value": "Instagram",
-          "quote": "Instagram reel",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "deliverables": [
           {
             "format": "instagram_reel",
-            "count": 1,
-            "quote": "1 Instagram reel",
+            "count": 2,
+            "quote": "2 reels",
+            "check_this": false
+          },
+          {
+            "format": "instagram_story",
+            "count": 3,
+            "quote": "3 stories",
             "check_this": false
           }
         ],
         "deliverables_change": "full",
         "fee": {
-          "amount": 42000.0,
+          "amount": 100000.0,
           "currency": "INR",
           "basis": "total",
-          "quote": "INR 42,000",
+          "quote": "INR 1,00,000",
           "status": "stated",
           "check_this": false
         },
@@ -74,20 +80,20 @@
           "check_this": false
         },
         "deliver_by": {
-          "value": "2026-11-28",
-          "quote": "28 November",
-          "status": "stated",
-          "check_this": false
-        },
-        "post_on": {
           "value": null,
           "quote": null,
           "status": "not_stated",
           "check_this": false
         },
+        "post_on": {
+          "value": "2026-11-25",
+          "quote": "15-25 November",
+          "status": "ambiguous",
+          "check_this": false
+        },
         "usage_rights": {
-          "value": "paid-ad use",
-          "quote": "paid-ad use",
+          "value": "3 months paid usage",
+          "quote": "3 months paid usage",
           "status": "stated",
           "check_this": false
         },
@@ -105,11 +111,22 @@
           "status": "not_stated",
           "check_this": false
         },
-        "niche_fit": "yes",
+        "niche_fit": "unclear",
         "rule_hits": [],
         "exclusivity_hits": []
       }
     ],
-    "suspicions": []
+    "suspicions": [
+      {
+        "kind": "sensitive_info_request",
+        "quote": "Please send your GST details and confirm.",
+        "check_this": false
+      },
+      {
+        "kind": "claims_past_work",
+        "quote": "Following their earlier emails",
+        "check_this": false
+      }
+    ]
   }
 }

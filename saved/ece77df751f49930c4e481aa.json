@@ -1,33 +1,33 @@
 {
   "model": "gemini-3.5-flash-lite",
   "usage": {
-    "label": "T-03",
-    "input_tokens": 1275,
-    "output_tokens": 767,
+    "label": "E-02",
+    "input_tokens": 1340,
+    "output_tokens": 653,
     "thinking_tokens": 0,
-    "seconds": 44.03
+    "seconds": 133.23
   },
   "answer": {
     "suggested_category": "deal_offer",
-    "reason": "The email contains a clear commercial offer specifying the brand, deliverables, fee, and payment type.",
-    "reason_quote": "Marlowe would like 1 Instagram reel and 1 story for our new headphones by 2 December. We'll pay INR 55,000, with 2 months of paid-ad use.",
+    "reason": "The email offers a revised budget of INR 1,00,000 for the same deliverables.",
+    "reason_quote": "we can now do INR 1,00,000 for the same deliverables",
     "deals": [
       {
         "brand": {
-          "value": "Marlowe",
-          "quote": "Marlowe",
+          "value": "Dew Lab",
+          "quote": "Dew Lab",
           "status": "stated",
           "check_this": false
         },
         "sender_org": {
-          "value": "Marlowe",
-          "quote": "Marlowe",
+          "value": "Dew Lab",
+          "quote": "dewlab.in",
           "status": "stated",
           "check_this": false
         },
         "contact": {
-          "value": "Tara",
-          "quote": "Tara",
+          "value": "Kavya",
+          "quote": "Kavya",
           "status": "stated",
           "check_this": false
         },
@@ -38,37 +38,24 @@
           "check_this": false
         },
         "product": {
-          "value": "headphones",
-          "quote": "headphones",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "platform": {
-          "value": "Instagram",
-          "quote": "1 Instagram reel and 1 story",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
-        "deliverables": [
-          {
-            "format": "instagram_reel",
-            "count": 1,
-            "quote": "1 Instagram reel",
-            "check_this": false
-          },
-          {
-            "format": "instagram_story",
-            "count": 1,
-            "quote": "1 story",
-            "check_this": false
-          }
-        ],
+        "deliverables": [],
         "deliverables_change": "full",
         "fee": {
-          "amount": 55000.0,
+          "amount": 100000.0,
           "currency": "INR",
           "basis": "total",
-          "quote": "INR 55,000",
+          "quote": "INR 1,00,000",
           "status": "stated",
           "check_this": false
         },
@@ -80,9 +67,9 @@
           "check_this": false
         },
         "deliver_by": {
-          "value": "2026-12-02",
-          "quote": "2 December",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "post_on": {
@@ -92,12 +79,12 @@
           "check_this": false
         },
         "usage_rights": {
-          "value": "paid-ad use",
-          "quote": "paid-ad use",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
-        "usage_months": 2.0,
+        "usage_months": null,
         "usage_perpetual": false,
         "exclusivity_asked": {
           "value": null,
@@ -111,7 +98,7 @@
           "status": "not_stated",
           "check_this": false
         },
-        "niche_fit": "yes",
+        "niche_fit": "unclear",
         "rule_hits": [],
         "exclusivity_hits": []
       }

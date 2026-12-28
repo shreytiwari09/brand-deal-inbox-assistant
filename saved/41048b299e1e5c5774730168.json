@@ -1,40 +1,40 @@
 {
   "model": "gemini-3.5-flash-lite",
   "usage": {
-    "label": "E-02",
-    "input_tokens": 1275,
-    "output_tokens": 670,
+    "label": "E-12",
+    "input_tokens": 1322,
+    "output_tokens": 698,
     "thinking_tokens": 0,
-    "seconds": 2.2
+    "seconds": 97.67
   },
   "answer": {
-    "suggested_category": "needs_more_info",
-    "reason": "The email follows up on a previous offer with a revised budget but does not mention the deliverables, product, or brand.",
-    "reason_quote": "following up on our offer. Our budget was revised internally, so we can now do INR 1,00,000 for the same deliverables.",
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a paid partnership for SnapMeal with a specific deliverable and fee.",
+    "reason_quote": "we need 1 Instagram reel for SnapMeal's Diwali offer. Budget Rs 45,000.",
     "deals": [
       {
         "brand": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "SnapMeal",
+          "quote": "SnapMeal",
+          "status": "stated",
           "check_this": false
         },
         "sender_org": {
-          "value": "Dew Lab",
-          "quote": "Dew Lab",
-          "status": "stated",
-          "check_this": false
-        },
-        "contact": {
-          "value": "Kavya",
-          "quote": "Kavya",
-          "status": "stated",
-          "check_this": false
-        },
-        "campaign": {
           "value": null,
           "quote": null,
           "status": "not_stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": "Diwali offer",
+          "quote": "Diwali offer",
+          "status": "stated",
           "check_this": false
         },
         "product": {
@@ -44,18 +44,25 @@
           "check_this": false
         },
         "platform": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "Instagram",
+          "quote": "Instagram reel",
+          "status": "stated",
           "check_this": false
         },
-        "deliverables": [],
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "1 Instagram reel",
+            "check_this": false
+          }
+        ],
         "deliverables_change": "full",
         "fee": {
-          "amount": 100000.0,
+          "amount": 45000.0,
           "currency": "INR",
           "basis": "total",
-          "quote": "INR 1,00,000",
+          "quote": "Rs 45,000",
           "status": "stated",
           "check_this": false
         },
@@ -73,9 +80,9 @@
           "check_this": false
         },
         "post_on": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "2026-11-01",
+          "quote": "1 November",
+          "status": "stated",
           "check_this": false
         },
         "usage_rights": {

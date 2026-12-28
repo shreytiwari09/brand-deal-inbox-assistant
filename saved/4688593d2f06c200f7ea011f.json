@@ -2,14 +2,14 @@
   "model": "gemini-3.5-flash-lite",
   "usage": {
     "label": "E-06",
-    "input_tokens": 1269,
-    "output_tokens": 684,
+    "input_tokens": 1334,
+    "output_tokens": 679,
     "thinking_tokens": 0,
-    "seconds": 3.07
+    "seconds": 135.62
   },
   "answer": {
     "suggested_category": "deal_offer",
-    "reason": "The email offers a paid Instagram reel collaboration for a tea brand with a stated budget.",
+    "reason": "The email offers a paid Instagram reel promotion for a tea brand with a stated budget.",
     "reason_quote": "Hum aapke saath ek Instagram reel karna chahte hain. Budget 25k hai.",
     "deals": [
       {
@@ -38,9 +38,9 @@
           "check_this": false
         },
         "product": {
-          "value": "tea",
-          "quote": "tea brand",
-          "status": "stated",
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
           "check_this": false
         },
         "platform": {
@@ -62,7 +62,7 @@
           "amount": 25000.0,
           "currency": "INR",
           "basis": "total",
-          "quote": "25k",
+          "quote": "Budget 25k hai",
           "status": "stated",
           "check_this": false
         },

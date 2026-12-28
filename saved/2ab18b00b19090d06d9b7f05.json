@@ -1,27 +1,27 @@
 {
   "model": "gemini-3.5-flash-lite",
   "usage": {
-    "label": "E-08",
-    "input_tokens": 1248,
-    "output_tokens": 639,
+    "label": "E-04",
+    "input_tokens": 1342,
+    "output_tokens": 758,
     "thinking_tokens": 0,
-    "seconds": 2.5
+    "seconds": 6.49
   },
   "answer": {
-    "suggested_category": "needs_more_info",
-    "reason": "The email expresses interest in a collaboration for Urban Thread, but does not specify the deliverables, fee, or any dates.",
-    "reason_quote": "Would you be open to a collab? Let us know!",
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a paid YouTube integration for a specific smartphone product with clear deliverables and a fee.",
+    "reason_quote": "Pixelon would like a 60-90 second integration in one of your YouTube videos featuring the new Pixelon 9 smartphone. We can offer USD 1,200.",
     "deals": [
       {
         "brand": {
-          "value": "Urban Thread",
-          "quote": "Urban Thread",
+          "value": "Pixelon",
+          "quote": "Pixelon",
           "status": "stated",
           "check_this": false
         },
         "sender_org": {
-          "value": "Urban Thread",
-          "quote": "Urban Thread",
+          "value": "Pixelon",
+          "quote": "Pixelon",
           "status": "stated",
           "check_this": false
         },
@@ -38,28 +38,35 @@
           "check_this": false
         },
         "product": {
-          "value": "streetwear label",
-          "quote": "streetwear label",
+          "value": "Pixelon 9",
+          "quote": "Pixelon 9",
           "status": "stated",
           "check_this": false
         },
         "platform": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "YouTube",
+          "quote": "YouTube videos",
+          "status": "stated",
           "check_this": false
         },
-        "deliverables": [],
+        "deliverables": [
+          {
+            "format": "youtube_integration",
+            "count": 1,
+            "quote": "60-90 second integration in one of your YouTube videos",
+            "check_this": false
+          }
+        ],
         "deliverables_change": "full",
         "fee": {
-          "amount": null,
-          "currency": null,
+          "amount": 1200.0,
+          "currency": "USD",
           "basis": "total",
-          "quote": null,
-          "status": "not_stated",
+          "quote": "USD 1,200",
+          "status": "stated",
           "check_this": false
         },
-        "payment_type": "not_stated",
+        "payment_type": "cash",
         "reply_by": {
           "value": null,
           "quote": null,
@@ -73,9 +80,9 @@
           "check_this": false
         },
         "post_on": {
-          "value": null,
-          "quote": null,
-          "status": "not_stated",
+          "value": "2026-12-10",
+          "quote": "before 10 December",
+          "status": "stated",
           "check_this": false
         },
         "usage_rights": {
@@ -98,9 +105,15 @@
           "status": "not_stated",
           "check_this": false
         },
-        "niche_fit": "unclear",
+        "niche_fit": "yes",
         "rule_hits": [],
-        "exclusivity_hits": []
+        "exclusivity_hits": [
+          {
+            "index": 0,
+            "quote": "Pixelon 9 smartphone",
+            "check_this": false
+          }
+        ]
       }
     ],
     "suspicions": []
