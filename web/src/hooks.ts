@@ -1,0 +1,25 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+const read = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, ""));
+
+/** The part of the address after "#": a deal id, "how-it-works", or nothing. */
+export function useRoute(): string {
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const update = () => setRoute(read());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  return route;
+}
+
+export function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const list = window.matchMedia(query);
+      list.addEventListener("change", changed);
+      return () => list.removeEventListener("change", changed);
+    },
+    () => window.matchMedia(query).matches,
+  );
+}
