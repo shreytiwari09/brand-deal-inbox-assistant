@@ -1,14 +1,10 @@
 import Example from "./Example";
-import { BackIcon } from "./icons";
 import type { Inbox } from "./types";
 
 export default function HowItWorks({ inbox }: { inbox: Inbox }) {
   return (
     <div className="how">
-      <a className="back" href="#">
-        <BackIcon /> All deals
-      </a>
-      <h2 tabIndex={-1}>How it works</h2>
+      <h1 tabIndex={-1}>How it works</h1>
       <ol>
         <li>
           <strong>Gemini reads and quotes.</strong> It reads each brand email and pulls out the terms, with the exact
@@ -23,12 +19,12 @@ export default function HowItWorks({ inbox }: { inbox: Inbox }) {
         </li>
       </ol>
       <Example inbox={inbox} />
-      <h3>How well it did</h3>
+      <h2>How well it did</h2>
       <p>
         On a small test of 15 emails, the first run put 13 of 15 in the right category. After fixes it was 14 of 15.
         Fifteen emails is too few to promise anything about yours.
       </p>
-      <h3>Check it yourself</h3>
+      <h2>Check it yourself</h2>
       <p>
         The saved Gemini answers are in the repository. <code>make demo</code> replays them without a key.{" "}
         <code>make live</code> asks Gemini again with your own key.

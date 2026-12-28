@@ -9,7 +9,7 @@ function read(): string {
   }
 }
 
-/** The part of the address after "#": a deal id, "how-it-works", or nothing. */
+/** The part of the address after "#": a screen, a section of the emails, a deal id, or nothing for the start. */
 export function useRoute(): string {
   const [route, setRoute] = useState(read);
   useEffect(() => {

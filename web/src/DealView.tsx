@@ -6,11 +6,11 @@ import Note from "./Note";
 import Terms from "./Terms";
 import { useMedia } from "./hooks";
 import { AlertIcon, BackIcon, CheckIcon } from "./icons";
-import type { Deal, Email, Finding } from "./types";
+import type { Deal, Email, Finding, Inbox } from "./types";
 
 const calm = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
-export default function DealView({ deal }: { deal: Deal }) {
+export default function DealView({ deal, section }: { deal: Deal; section: Inbox["sections"][number] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const byId = new Map(deal.findings.map((finding) => [finding.id, finding]));
   const facts = deal.findings.filter((finding) => finding.kind === "fact");
@@ -105,12 +105,12 @@ export default function DealView({ deal }: { deal: Deal }) {
   return (
       <>
       <div className={chosen ? "deal captioned" : "deal"}>
-        <a className="back" href="#">
-          <BackIcon /> All deals
+        <a className="back" href="#emails">
+          <BackIcon /> All emails
         </a>
 
         <div className="brief">
-          <DealHeader deal={deal} />
+          <DealHeader deal={deal} section={section} />
           {facts.length > 0 && <Terms facts={facts} {...noteProps} />}
         </div>
 
