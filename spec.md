@@ -148,3 +148,15 @@ Model: start with `gemini-3.5-flash-lite` through `google-genai`, with storage t
 
 ## Left to the builder
 File layout, test framework, prompt wording, exact schema names, pressure phrases, and what counts as an "unusually high" fee (start at 3 times her rate).
+
+## Changes made while building
+
+Found by testing on invented emails and by a code review, before the real run.
+
+- **Warnings are never dropped.** If a warning's quote can't be found in the email, the warning stays and says "please check". Facts without proof are still marked or removed.
+- **Newer terms:** the latest proven value wins, even if it is vaguer. If a newer value can't be proven, the older one stays and the card says a newer email may change it.
+- **The whole deal is judged,** so a polite follow-up can't hide an earlier warning.
+- **Lookalike check:** it also compares the sender's domain with words in the email, in case Gemini reports no brand. Ordinary additions such as "india" or "media" don't count as a mismatch.
+- **Similar brand names** (such as "Zed" and "Zed Lifestyle") are sent to Gemini to compare, not merged automatically.
+- **Extra flags:** `suspected_scam` and `fee_unusually_high` are shown to Riya but not scored.
+- **Draft replies** are saved in a separate file, `drafts.md`.
