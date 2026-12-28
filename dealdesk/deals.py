@@ -7,6 +7,7 @@ deal's fee ending up on another.
 
 import json
 import re
+from collections import Counter
 
 from pydantic import BaseModel
 
@@ -172,31 +173,79 @@ def lowest_trust(first: Trust, second: Trust) -> Trust:
     )
 
 
-def _comparable(name: str, value: object) -> object:
-    """A term's meaning without its wording, so the same terms said differently are equal."""
+def _latest(terms: dict[str, Term], name: str) -> Term | None:
+    """The newest value of a term, even if it couldn't be proven."""
+    return terms.get(f"{name}_update") or terms.get(name)
+
+
+def _vague(name: str, value: object) -> bool:
+    """True if a value is too vague to change anything, or to be changed."""
+    if value is None:
+        return True
     if name == "fee":
-        return value.amount, value.basis, value.currency or "INR"
+        return value.amount is None
+    return name == "usage_rights" and value.months is None and not value.perpetual
+
+
+def _clear(name: str, term: Term | None) -> bool:
+    return bool(term and term.status == "stated" and not term.check_this and not _vague(name, term.value))
+
+
+def _meaning(name: str, term: Term, terms: dict[str, Term]) -> object:
+    """A term without its wording. Pay is the total, and work is the number of posts in each format."""
+    value = term.value
+    if name == "fee":
+        work = _latest(terms, "deliverables")
+        posts = sum(item.count for item in work.value) if work else 0
+        if value.basis == "total":
+            return value.amount, value.currency
+        return (value.amount * posts if posts else f"{value.amount} each"), value.currency
     if name == "deliverables":
-        return sorted((item.format, item.count) for item in value)
+        counts = Counter()
+        for item in value:
+            counts[item.format] += item.count
+        return counts
     if name == "usage_rights":
         return value.months, value.perpetual
     return value
 
 
-def _agency_change(brand_events: list[tuple[str, Term]], events: list[tuple[str, Term]]) -> Flag | None:
-    """A warning if an agency's email changes a term that the brand's own emails set."""
+def _same(name: str, first: object, second: object) -> bool:
+    if name == "fee" and first and second:  # A currency that isn't stated matches any.
+        return first[0] == second[0] and (first[1] == second[1] or None in (first[1], second[1]))
+    return first == second
+
+
+def _stated_names(events: list[tuple[str, Term]]) -> set[str]:
+    return {name.removesuffix("+") for name, _ in events}
+
+
+Changes = dict[str, tuple[object, str | None]]  # Term name to the agency's meaning and words.
+
+
+def _agency_changes(brand_events: list[tuple[str, Term]], events: list[tuple[str, Term]]) -> Changes:
+    """The terms an agency's email changes, out of those the brand's own emails clearly stated."""
     before, after = _replay(brand_events), _replay(brand_events + events)
-    changed = []
-    for name in (n for n in AGENCY_TERMS if n in before):
-        new = after.get(f"{name}_update") or after.get(name)  # An unproven change counts too.
-        if new is not None and (new.value is None or (name == "fee" and new.value.amount is None)):
-            continue  # Too vague to be a change.
-        if new is None or _comparable(name, new.value) != _comparable(name, before[name].value):
-            changed.append(new)
-    if not changed:
-        return None
-    quote = next((term.quote for term in changed if term and term.quote and not term.check_this), None)
-    return Flag(code="agency_changed_terms", reason=AGENCY_CHANGED, quote=quote)
+    changes: Changes = {}
+    for name in (n for n in AGENCY_TERMS if n in _stated_names(events) and _clear(n, before.get(n))):
+        new = _latest(after, name)  # An unproven change counts too.
+        if new is not None and _vague(name, new.value):
+            continue
+        meaning = None if new is None else _meaning(name, new, after)
+        if new is None or not _same(name, meaning, _meaning(name, before[name], before)):
+            changes[name] = meaning, new.quote if new and not new.check_this else None
+    return changes
+
+
+def _restated(changes: Changes, brand_events: list[tuple[str, Term]], events: list[tuple[str, Term]]) -> set[str]:
+    """The agency's changes that the brand's own new email now states too."""
+    state = _replay(brand_events + events)
+    confirmed = set()
+    for name in _stated_names(events) & changes.keys():
+        meaning, term = changes[name][0], state.get(name)
+        if term is None if meaning is None else _clear(name, term) and _same(name, meaning, _meaning(name, term, state)):
+            confirmed.add(name)
+    return confirmed
 
 
 class _Grouper:
@@ -205,6 +254,7 @@ class _Grouper:
         self.deals: list[Deal] = []
         self.senders: dict[str, set[str]] = {}
         self.brand_emails: dict[str, dict[str, str]] = {}  # Per deal, the brand's own emails: id to sender.
+        self.changes: dict[str, Changes] = {}  # Per deal, agency changes the brand hasn't restated.
 
     def add(self, read: ReadEmail, facts: DealFacts | None) -> None:
         trust = read.trust or Trust(level="check_first", notes=["This email could not be read"])
@@ -217,6 +267,7 @@ class _Grouper:
             self.deals.append(target)
             self.senders[target.id] = set()
             self.brand_emails[target.id] = {}
+            self.changes[target.id] = {}
             usable = True
         else:
             # A dangerous email can lower a deal's trust but never change its terms.
@@ -234,17 +285,28 @@ class _Grouper:
             target.terms = _replay(target.history)
 
     def _check_agency(self, deal: Deal, read: ReadEmail, trust: Trust, events: list[tuple[str, Term]]) -> None:
-        """Remember the brand's own emails, and warn if an agency on another domain changes their terms."""
-        own = self.brand_emails[deal.id]
+        """Track which of the brand's own terms an agency on another domain has changed."""
+        own, changes = self.brand_emails[deal.id], self.changes[deal.id]
+        brand_events = [event for event in deal.history if event[1].email_id in own]
         if AGENCY_NOTE not in trust.notes:
             if not _is_doubtful(trust):
                 own[read.email.id] = _sender(read)
-            return
-        if _sender(read) in own.values():
-            return
-        flag = _agency_change([event for event in deal.history if event[1].email_id in own], events)
-        if flag:
-            deal.trust = lowest_trust(deal.trust, Trust(level="check_first", flags=[flag]))
+                for name in _restated(changes, brand_events, events):
+                    del changes[name]
+        elif _sender(read) not in own.values():
+            changes.update(_agency_changes(brand_events, events))
+
+    def add_warnings(self) -> None:
+        """Warnings that depend on the whole thread."""
+        for deal in self.deals:
+            changes = self.changes[deal.id]
+            if changes:
+                quote = next((changes[name][1] for name in AGENCY_TERMS if name in changes and changes[name][1]), None)
+                flag = Flag(code="agency_changed_terms", reason=AGENCY_CHANGED, quote=quote)
+                deal.trust = lowest_trust(deal.trust, Trust(level="check_first", flags=[flag]))
+            asks_private = any(flag.code == "sensitive_info_request" for flag in deal.trust.flags)
+            if asks_private and AGENCY_NOTE in deal.trust.notes:
+                deal.trust = deal.trust.model_copy(update={"notes": [*deal.trust.notes, PRIVATE_NOTE]})
 
     def _find(
         self, read: ReadEmail, facts: DealFacts, trust: Trust
@@ -343,8 +405,5 @@ def group(read: list[ReadEmail], client: ModelClient) -> list[Deal]:
             offers = [DealFacts() if may_be_followup else None]
         for facts in offers:
             grouper.add(item, facts)
-    for deal in grouper.deals:
-        asks_private = any(flag.code == "sensitive_info_request" for flag in deal.trust.flags)
-        if asks_private and AGENCY_NOTE in deal.trust.notes:
-            deal.trust = deal.trust.model_copy(update={"notes": [*deal.trust.notes, PRIVATE_NOTE]})
+    grouper.add_warnings()
     return grouper.deals

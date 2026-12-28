@@ -172,3 +172,14 @@ def test_attachment_with_work_or_pay_missing_asks_for_details_in_the_email(chang
 
 def test_attachment_with_work_and_pay_known_adds_nothing():
     assert IN_THE_EMAIL not in fallback(ATTACHED, post_on=None)
+
+
+@pytest.mark.parametrize("name", ["fee_update", "deliverables_update"])
+@pytest.mark.parametrize("step", ["ask_for_details", "negotiate"])
+def test_no_rate_request_while_a_newer_value_is_unproven(name, step):
+    t = terms(fee=fee(20000), **{name: Term(value=fee(50000), email_id="2", check_this=True)})
+    deal = Deal(id="d", email_ids=["1"], terms=t)
+    client = FakeClient(ModelError("d", "timeout"))
+    draft = draft_reply(deal, step, match_checks(t, PROFILE), "deal_offer", PROFILE, client)
+    assert "usual rate" not in draft
+    assert draft_problems("My usual rate is ₹40,000 for this.", t, step, PROFILE)

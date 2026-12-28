@@ -172,7 +172,7 @@ Found by testing on invented emails and by a code review, before the real run.
 - **Missing brand:** if the only company named is the sender's own, and it isn't an agency, it is used as the brand.
 - **Failed calls:** temporary failures are retried for about a minute. If the main model still fails, `gemini-3.1-flash-lite` is used instead. The model behind each answer is saved with it.
 - **Clearer summary:** each card shows the sender's real address, any change in pay, the rupee value of dollar pay, and a note if the email mentions an attachment. The line at the top counts suspected scams as well as clear ones.
-- **Agency changing a deal:** if an agency on a different domain changes the pay, work, dates or usage terms set by the brand's own emails, the deal is "check first" (`agency_changed_terms`, shown but not scored).
+- **Agency changing a deal:** if an agency on a different domain changes the pay, work, dates or usage terms clearly stated in the brand's own emails, the deal is "check first" (`agency_changed_terms`, shown but not scored). Pay is compared as a total, and the warning clears for a term the brand then restates.
 - **Instructions aimed at an AI:** a few clear patterns in the subject and body back up Gemini. If it reports none and one matches, the same warning is added, quoting the sentence.
-- **Fuller drafts:** a request for details also raises pay below her rate. If a brief is only attached and the work or pay is missing, the draft asks for it in the email.
+- **Fuller drafts:** a request for details also raises pay below her rate, unless a newer pay or work is still unproven (negotiations too). If the sender says a brief is attached and the work or pay is missing, the draft asks for it in the email.
 - **Agency asking for private details:** the deal notes "Check with the brand before you send any private details".

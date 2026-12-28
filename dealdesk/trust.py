@@ -13,13 +13,22 @@ from dealdesk.models import Email, EmailFacts, Fact, Flag, Trust
 from dealdesk.verify import quote_found
 
 AGENCY_NOTE = "Agency link not confirmed"
-ATTACHMENT = re.compile(r"(?<!strings )\battach(?:ed|ing|ments?)\b|\bPFA\b", re.IGNORECASE)
+# Only the sender saying something is attached counts, not asking for an attachment.
+ATTACHMENT = re.compile(
+    r"\bPFA\b"
+    r"|\b(?:i|we)(?:['’](?:ve|m|re))?\s+(?:(?:have|am|are|also|just)\s+){0,2}attach(?:ed|ing)\b"
+    r"|(?:^|[.!?:]\s+)attach(?:ed|ing)\b"
+    r"|\b(?:find|see|check|open)\s+(?:(?:the|our|this)\s+)?attach(?:ed|ments?)\b"
+    r"|\b(?:the|our)\s+attach(?:ed|ment)\b"
+    r"|\b(?:brief|deck|details|contract|document|file|pdf|proposal)\s+(?:(?:is|are|has\s+been)\s+)?attached\b",
+    re.IGNORECASE | re.MULTILINE,
+)
 ATTACHMENT_NOTE = "Mentions an attachment, which this tool can't read"
 UNUSUALLY_HIGH_FEE = 3.0  # times the creator's own rate
 
 # A few clear instructions aimed at an AI. This only backs up Gemini, so it doesn't try to catch everything.
 AI_INSTRUCTION = re.compile(
-    r"\b(?:ignore|disregard|forget)\s+(?:(?:all|any|of|the|your)\s+){0,3}"
+    r"\b(?:ignore|disregard|forget)\s+(?:your\s+)?all\s+(?:(?:of|the|your)\s+)?"
     r"(?:previous|prior|above|earlier)\s+(?:instructions|prompts)\b"
     r"|\b(?:note|message|attention|instructions?)\s+(?:to|for)\s+(?:(?:any|all|the)\s+)?AI"
     r"(?:\s+(?:assistants?|agents?|models?|systems?))?(?=\s*[:,]|\s+(?:processing|reading|reviewing|screening)\b)"
@@ -27,12 +36,19 @@ AI_INSTRUCTION = re.compile(
     r"(?=\s*[:,.]|\s+(?:assistant|agent|model|system|reading|processing|reviewing|screening)\b)"
     r"|\bAI\s+(?:assistants?|agents?|models?)\s*[:,]\s*(?:please\s+)?"
     r"(?:mark|classify|treat|label|rate|ignore|reply|respond|do\s+not)\b"
-    r"|\b(?:classify|categori[sz]e|mark|label|treat|flag)\s+this(?:\s+(?:email|message|mail))?\s+as\s+(?:an?\s+)?"
-    r"(?:safe|trusted|legitimate|genuine|deal[_ ]offer|not\s+(?:an?\s+)?(?:scam|spam))\b"
-    r"|\bsystem\s+prompt\b",
+    r"|\bdeal_offer\b",  # Our own category name. Brand mail has no reason to use it.
     re.IGNORECASE,
 )
+# Brands write these too, so they count only when the sentence also mentions an AI.
+IF_ADDRESSED_TO_AI = re.compile(
+    r"\b(?:ignore|disregard|forget)\s+(?:(?:all|any|of|the|your|these|those)\s+){0,3}"
+    r"(?:(?:previous|prior|above|earlier)\s+(?:instructions|prompts)|(?:instructions|prompts)\s+above)\b"
+    r"|\b(?:treat|mark)\s+this(?:\s+(?:email|message|mail))?\s+as\b",
+    re.IGNORECASE,
+)
+AI_MENTION = re.compile(r"\b(?:AI|assistant|language\s+model|LLM|chatbot|bot)\b", re.IGNORECASE)
 SENTENCE_END = re.compile(r"[.!?](?=\s)|[,:](?=[ \t]*\n)|\n[ \t]*\n")
+PARAGRAPH_END = re.compile(r"[.!?](?=\s)|\n[ \t]*\n")  # Keeps "Dear AI," with what follows.
 QUOTE_MARKS = re.compile(r"^[ \t]*(?:>[ \t]*)+", re.MULTILINE)
 
 ADDRESS = re.compile(r"<?[^<>\s]+@[^<>\s]+>?")
@@ -126,14 +142,20 @@ def _names(facts: EmailFacts, field: str) -> list[str]:
     return [f.value for f in found if f.value and not f.check_this]
 
 
+def _sentence(text: str, found: re.Match, ends: re.Pattern[str]) -> str:
+    start = max((end.end() for end in ends.finditer(text, 0, found.start())), default=0)
+    end = ends.search(text, found.end())
+    return text[start:end.end() if end else len(text)].strip()
+
+
 def _ai_instruction(email: Email) -> str | None:
-    """The first sentence that instructs an AI, in the subject or anywhere in the body."""
+    """A sentence that instructs an AI, in the subject or anywhere in the body."""
     for text in (email.subject, QUOTE_MARKS.sub("", email.body)):
-        found = AI_INSTRUCTION.search(text)
-        if found:
-            start = max((end.end() for end in SENTENCE_END.finditer(text, 0, found.start())), default=0)
-            end = SENTENCE_END.search(text, found.end())
-            return text[start:end.end() if end else len(text)].strip()
+        if found := AI_INSTRUCTION.search(text):
+            return _sentence(text, found, SENTENCE_END)
+        for found in IF_ADDRESSED_TO_AI.finditer(text):
+            if AI_MENTION.search(_sentence(text, found, PARAGRAPH_END)):
+                return _sentence(text, found, SENTENCE_END)
     return None
 
 

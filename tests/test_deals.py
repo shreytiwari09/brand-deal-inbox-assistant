@@ -264,3 +264,51 @@ def test_agency_asking_for_private_details_adds_a_note():
 ])
 def test_no_private_details_note_without_both(emails):
     assert PRIVATE_NOTE not in group(emails, FakeClient())[0].trust.notes
+
+
+def flagged(*emails):
+    deal = group(list(emails), FakeClient())[0]
+    assert len(deal.email_ids) == len(emails)
+    return next((f for f in deal.trust.flags if f.code == "agency_changed_terms"), None)
+
+
+def per_item(amount):
+    return fee(amount).model_copy(update={"basis": "per_item"})
+
+
+@pytest.mark.parametrize("brand,agency_says", [
+    ({"fee": fee(40000), "deliverables": [reel(2)]}, {"fee": per_item(20000)}),
+    ({"fee": fee(40000), "deliverables": [reel()]}, {"fee": per_item(40000)}),
+    ({"deliverables": [reel(2)]}, {"deliverables": [reel(), reel()]}),
+    ({"payment_type": "cash"}, {"fee": fee(20000)}),
+    ({"fee": fee(None, "paid collab", status="ambiguous")}, {"fee": fee(20000)}),
+    ({"fee": fee(50000, "up to 50k", status="ambiguous")}, {"fee": fee(20000)}),
+    ({"usage_rights": stated("ads")}, {"usage_rights": stated("3 months"), "usage_months": 3}),
+    ({}, {"post_on": stated("2026-11-20")}),
+    ({"usage_rights": stated("3 months"), "usage_months": 3}, {"usage_rights": stated("ads")}),
+])
+def test_honest_agency_is_not_flagged(brand, agency_says):
+    assert flagged(read("1", offer(**brand)), agency(**agency_says)) is None
+
+
+@pytest.mark.parametrize("currency", ["INR", "USD"])
+def test_agency_cutting_the_total_is_still_flagged(currency):
+    first = read("1", offer(fee=fee(120000, currency=currency), deliverables=[reel(2)]))
+    assert flagged(first, agency(fee=fee(20000, "₹20,000"), deliverables=[reel(6)])).quote == "₹20,000"
+
+
+def restated(id, **fields):
+    return read(id, offer(**fields), day=12)
+
+
+def test_brand_restating_the_new_terms_clears_the_flag():
+    first = brand_offer()
+    changed = agency(fee=fee(20000, "₹20,000"), deliverables=[reel(6)])
+    assert flagged(first, changed, restated("3", fee=fee(20000), deliverables=[reel(6)])) is None
+
+
+def test_brand_restating_one_term_keeps_the_flag_for_the_other():
+    changed = agency(fee=fee(20000, "₹20,000"), deliverables=[reel(6)])
+    assert flagged(brand_offer(), changed, restated("3", fee=fee(20000))).quote == "reel"
+    assert flagged(brand_offer(), changed, restated("3", deliverables=[reel(6)])).quote == "₹20,000"
+    assert flagged(brand_offer(), changed, restated("3", fee=fee(120000))).quote == "₹20,000"

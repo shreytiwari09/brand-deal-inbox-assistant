@@ -64,12 +64,17 @@ def _text(terms: dict[str, Term], name: str, limit: int = 60) -> str | None:
     return value if re.fullmatch(r"[\w\s&'.+-]+", value) else None
 
 
+def _unsettled(terms: dict[str, Term]) -> bool:
+    """True if a newer, unproven pay or work may replace what we have, so no rate should be quoted."""
+    return bool({"fee_update", "deliverables_update"} & terms.keys())
+
+
 def _rate_above_pay(terms: dict[str, Term], profile: Profile) -> int | None:
     """Her rate, only if the cash pay is stated and below it."""
     payment = terms.get("payment_type")
     value, rate = value_inr(terms, profile), rate_for(terms, profile)
     gifting = payment and payment.value == "gifting"
-    return rate if not gifting and value and rate and value < rate else None
+    return rate if not _unsettled(terms) and not gifting and value and rate and value < rate else None
 
 
 def _ask_rate(rate: int) -> str:
@@ -103,7 +108,7 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
         payment = deal.terms.get("payment_type")
         if payment and payment.value == "gifting":
             points.append("I'd need this to be a paid collaboration.")
-        if "pay" in failed and rate:
+        if "pay" in failed and rate and not _unsettled(deal.terms):
             points.append(_ask_rate(rate))
         if "usage" in failed:
             points.append("The content use you're asking for is longer than I normally include, "
@@ -156,7 +161,7 @@ def draft_problems(text: str, terms: dict[str, Term], step: NextStep, profile: P
     fee = terms.get("fee")
     if fee and fee.value.amount is not None and not fee.check_this:
         allowed.add(fee.value.amount)
-    if step == "negotiate" and (rate := rate_for(terms, profile)):
+    if step == "negotiate" and not _unsettled(terms) and (rate := rate_for(terms, profile)):
         allowed.add(rate)
     if step == "ask_for_details" and (low := _rate_above_pay(terms, profile)):
         allowed.add(low)
