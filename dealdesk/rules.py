@@ -170,7 +170,7 @@ def missing_details(terms: Terms) -> list[str]:
     return missing
 
 
-def _passed_deadline(terms: Terms, profile: Profile) -> Term | None:
+def passed_deadline(terms: Terms, profile: Profile) -> Term | None:
     for name in ("reply_by", "deliver_by", "post_on"):
         day = _date(terms, name)
         if day and day < profile.today:
@@ -212,7 +212,7 @@ def next_step(
         return "decline", False
     if _core_missing(terms) or trust.level == "check_first":
         return "ask_for_details", your_call
-    if "fail" in (_result(checks, "pay"), _result(checks, "usage")) or _passed_deadline(terms, profile):
+    if "fail" in (_result(checks, "pay"), _result(checks, "usage")) or passed_deadline(terms, profile):
         return "negotiate", True
     if missing_details(terms) or _result(checks, "exclusivity") == "not_stated":
         return "ask_for_details", your_call
@@ -240,7 +240,7 @@ def flags(deal: Deal, checks: list[Check], profile: Profile, category: Category)
         if check.result == "fail" and check.name in failed:
             code, proof = failed[check.name]
             found.append(Flag(code=code, reason=check.reason, quote=proof))
-    passed = _passed_deadline(deal.terms, profile)
+    passed = passed_deadline(deal.terms, profile)
     if passed:
         found.append(Flag(code="deadline_impossible", quote=passed.quote,
                           reason=f"A deadline has already passed ({date.fromisoformat(passed.value):%d %b})"))
