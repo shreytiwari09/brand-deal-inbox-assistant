@@ -49,7 +49,7 @@ make live
 
 Dates are checked against "today" in `data/creator_profile.json`, which is 12 November 2026.
 
-**Are the demo results hardcoded?** No. Each file in `saved/` is one raw Gemini answer, stored under a fingerprint of the exact request. Everything after that, from checking quotes to choosing the next step, runs again each time. Change one word of an email in `data/inbox.json` and `make demo` stops, because no saved answer matches it.
+**Are the demo results hardcoded?** No. Each file in `saved/` holds one Gemini answer and what it cost, stored under a fingerprint of the exact request. Everything after that, from checking quotes to choosing the next step, runs again each time. Change one word of an email in `data/inbox.json` and `make demo` stops, because no saved answer matches it.
 
 | Output file | What's in it |
 |---|---|
@@ -80,7 +80,7 @@ I considered two other designs. One big prompt for the whole inbox is quicker to
 - Gemini has no tools. It can't send, open, pay or change anything.
 - It can lower an email's trust level but never raise it.
 - Lookalike addresses, such as `rnicrosoft` for Microsoft, are caught in code.
-- An email with a serious scam sign, a free address or an unexplained domain can't change another sender's deal. An agency that names itself and writes from a matching domain can, but the summary says "Agency link not confirmed".
+- An email with a serious scam sign, a free address or an unexplained domain can't change another sender's deal. An agency that names itself and writes from a matching domain can, but the deal then shows "Check first" and a warning to ask the brand.
 - Drafts are rejected if they contain links, unknown amounts or contact details. A check for wording that commits her to a deal catches common phrases, not all of them, so she should read each draft before sending it.
 
 **Where the code is**
