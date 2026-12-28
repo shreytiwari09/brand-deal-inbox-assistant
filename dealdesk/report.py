@@ -5,7 +5,7 @@ import textwrap
 import unicodedata
 from datetime import date
 
-from dealdesk.models import Profile, Term
+from dealdesk.models import Deal, Fee, Profile, Term
 from dealdesk.pipeline import DealResult, Result
 from dealdesk.rules import inr, newer_unclear
 
@@ -62,13 +62,36 @@ def _day(value: date) -> str:
     return f"{value.day} {value:%b}"
 
 
-def _pay(terms: dict[str, Term]) -> str:
+def _money(fee: Fee) -> str:
+    text = {"INR": inr(fee.amount), "USD": f"${fee.amount:,.0f}"}.get(fee.currency, f"{fee.amount:,.0f}")
+    return f"{text} each" if fee.basis == "per_item" else text
+
+
+def _address(sender: str) -> str:
+    """The last address, which is the one the trust check judges. A long one keeps its end, where the real domain is."""
+    address = clean((re.findall(r"[^\s<>()\",;]+@[\w.-]+", sender) or [sender])[-1])
+    return address if len(address) <= 60 else f"...{address[-57:]}"
+
+
+def _pay_change(deal: Deal) -> str | None:
+    """Say so if the pay is different from what was offered earlier."""
+    offers = [term.value for name, term in deal.history
+              if name == "fee" and term.value.amount is not None and term.status == "stated" and not term.check_this]
+    fee = deal.terms.get("fee")
+    if not fee or fee.value.amount is None or fee.status != "stated" or fee.check_this:
+        return None
+    now = fee.value
+    earlier = [old for old in offers if (old.amount, old.basis) != (now.amount, now.basis)
+               or (old.currency and now.currency and old.currency != now.currency)]
+    return f"Pay changed from {_money(earlier[-1])} to {_money(fee.value)}" if earlier else None
+
+
+def _pay(terms: dict[str, Term], value_inr: int | None) -> str:
     fee, kind = terms.get("fee"), terms.get("payment_type")
     if fee and fee.value.amount is not None:
-        amount = fee.value.amount
-        text = {"INR": inr(amount), "USD": f"${amount:,.0f}"}.get(fee.value.currency, f"{amount:,.0f}")
-        if fee.value.basis == "per_item":
-            text += " each"
+        text = _money(fee.value)
+        if fee.value.currency == "USD" and value_inr:
+            text += f" (about {inr(value_inr)}{' in total' if fee.value.basis == 'per_item' else ''})"
         if fee.check_this:
             return f"{text} (check this)"
         return f"{text} (not final)" if fee.status == "ambiguous" else text
@@ -92,25 +115,28 @@ def _title(result: DealResult, subjects: dict[str, str]) -> str:
     return f'"{_short(subjects[result.deal.email_ids[0]], 60)}"'
 
 
-def _card(result: DealResult, subjects: dict[str, str], titles: dict[str, str]) -> list[str]:
+def _card(result: DealResult, senders: dict[str, str], titles: dict[str, str]) -> list[str]:
     deal = result.deal
     if result.unread:
         return [titles[deal.id], "I couldn't read this email. Please open it yourself."]
     has_offer = result.category not in ("spam", "scam_or_phishing")
     headline = [titles[deal.id]]
     if has_offer:
-        headline += [_work(deal.terms), _pay(deal.terms)]
+        headline += [_work(deal.terms), _pay(deal.terms, result.value_inr)]
         if result.due:
             headline.append(f"next date {_day(result.due)}")
     lines = _wrap("", " · ".join(headline), "  ")
     if len(deal.email_ids) > 1:
         lines.append(f"{INDENT}{len(deal.email_ids)} emails, latest terms shown")
+    if has_offer and (change := _pay_change(deal)):
+        lines.append(f"{INDENT}{change}")
 
     for name, term in newer_unclear(deal.terms).items():
         said = f': "{_short(term.quote)}"' if term.quote and not term.check_this else ""
         lines += _wrap(f"{INDENT}! ", f"A newer email may change {TERM_NAMES[name]}{said}. Please check it", INDENT + "  ")
 
     if result.category != "spam":
+        lines += _wrap("FROM   ", ", ".join(dict.fromkeys(senders[id] for id in deal.email_ids)))
         lines.append(f"TRUST  {TRUST[deal.trust.level]}")
         for note in deal.trust.notes:
             lines += _wrap(INDENT, note)
@@ -155,13 +181,14 @@ def _labels(result: Result) -> tuple[dict[str, str], dict[str, str]]:
 
 
 def summary_md(result: Result, profile: Profile) -> str:
-    subjects, titles = _labels(result)
+    _, titles = _labels(result)
+    senders = {email.id: _address(email.sender) for email in result.emails}
     count = {key: sum(item.section == key for item in result.deals) for key, _ in SECTIONS}
-    scams = sum(item.deal.trust.level == "dont_reply" for item in result.deals)
+    scams = len({id for item in result.deals if item.category == "scam_or_phishing" for id in item.deal.email_ids})
     parts = [f"# {profile.name.split()[0]}'s brand inbox, {_day(profile.today)} {profile.today.year}"]
     if scams:
         parts.append(f"**{scams} likely scam{'s' if scams > 1 else ''} in your inbox. "
-                     "Don't click, sign in or pay. Details are at the bottom.**")
+                     "Don't click, sign in or pay. Details are below.**")
     total, attention, quick = len(result.emails), count["attention"], count["quick"]
     parts.append(f"{total} email{'s' * (total != 1)} read. {attention} need{'s' * (attention == 1)} attention, "
                  f"{count['check']} to check first, {quick} quick repl{'y' if quick == 1 else 'ies'}.")
@@ -171,7 +198,7 @@ def summary_md(result: Result, profile: Profile) -> str:
         items = [item for item in result.deals if item.section == key]
         if items:
             parts.append(f"## {heading}")
-            parts += [_fence(_card(item, subjects, titles)) for item in items]
+            parts += [_fence(_card(item, senders, titles)) for item in items]
     width = max((len(email.id) for email in result.emails), default=0)
     parts += ["## Every email", _fence([
         f"{clean(email.id):<{width}}  {email.category:<16}  {_short(email.subject, 50)}" for email in result.emails

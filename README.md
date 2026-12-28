@@ -1,0 +1,140 @@
+# Brand Deal Inbox Assistant
+
+Reads a creator's brand emails and tells her what each one is, what the deal says, what's risky and what to do next. It drafts replies but never sends anything.
+
+```text
+AuralBuds · 1 Reel · $800 (about ₹67,200) · next date 30 Nov
+FROM   influence@auralbuds.com
+TRUST  No warning signs found (sender not verified)
+MATCH  4 of 5 checks passed
+       ✗ Wants to use your content forever; you include 3 months
+         "perpetual usage rights across all media, including whitelisting on your handle
+         for ads"
+DO     Negotiate (your call) → draft ready
+```
+
+## Run it
+
+You need Python 3.11 or newer.
+
+```bash
+git clone <this repo> && cd <the new folder>
+make demo
+```
+
+`make demo` needs no API key. It replays real Gemini answers saved in `saved/`, and the summary says so. If your default Python is older, use `make demo PYTHON=python3.12`.
+
+To call Gemini yourself:
+
+```bash
+cp .env.example .env    # then add your GEMINI_API_KEY
+make live
+```
+
+| Output file | What's in it |
+|---|---|
+| `output/summary.md` | The summary for the creator. Start here |
+| `output/drafts.md` | Draft replies, all marked "DRAFT, NOT SENT" |
+| `output/results.json` | Every fact, quote, flag and decision |
+
+`make test` runs the tests. `.venv/bin/dealdesk evaluate` scores the saved answers against my labels.
+
+## Design: Gemini reads, Python decides
+
+| Step | Who | What happens |
+|---|---|---|
+| 1. Clean | Python | Separates old quoted replies and hides the creator's own email, plus her phone number if `OWN_PHONE` is set |
+| 2. Read | Gemini, one call per email, and a second if a check fails | Pulls out facts, each with an exact quote |
+| 3. Check | Python | Confirms each quote is in the email, and that amounts and dates match their quotes |
+| 4. Group | Python; Gemini only for unclear matches | Joins emails about one deal and keeps the latest terms |
+| 5. Decide | Python | Trust level, five checks against her profile, flags and next step |
+| 6. Draft | Gemini, one call per reply, and a second if a check fails | Words a reply from points Python chose. It never sees the original email |
+
+**Why this split.** Emails are messy, and one of the 15 is in Hindi written in English letters, so a model reads them. Rates, dates and exclusivity have one right answer, so code checks them. Code can also be tested, and each decision can be traced to a rule.
+
+I considered two other designs. One big prompt for the whole inbox is quicker to build, but its mistakes are hard to trace. An agent with tools is more flexible, but less predictable and riskier with untrusted email.
+
+**When Gemini is busy or down.** The tool waits and retries for about a minute, then switches to an older, cheaper model, `gemini-3.1-flash-lite`, for the rest of that run. If that fails too, the email is shown as "I couldn't read this", so nothing is lost.
+
+**Safety**
+- Gemini has no tools. It can't send, open, pay or change anything.
+- It can lower an email's trust level but never raise it.
+- Lookalike addresses, such as `rnicrosoft` for Microsoft, are caught in code.
+- An email with a serious scam sign, a free address or an unexplained domain can't change another sender's deal. An agency that names itself and writes from a matching domain can, but the summary says "Agency link not confirmed".
+- Drafts are rejected if they contain links, unknown amounts, contact details or a commitment.
+
+**Where the code is**
+
+| File | Job |
+|---|---|
+| `loading.py`, `reader.py`, `llm.py` | Clean, read, and call Gemini |
+| `verify.py` | Check facts against the email |
+| `deals.py` | Group emails and track terms |
+| `trust.py`, `rules.py` | Decide |
+| `drafts.py`, `report.py` | Write replies and the summary |
+| `pipeline.py` | Runs the steps in order |
+| `evaluate.py` | Scoring |
+
+The full design is in [spec.md](spec.md), and my decisions are in [DECISIONS.md](DECISIONS.md).
+
+## Evaluation
+
+I labelled all 15 emails by hand, then locked the code before the first real run.
+
+| | First run (main result) | After fixes |
+|---|---|---|
+| Category | **13/15** | 14/15 |
+| Category, simple keyword rules | 9/15 | 9/15 |
+| Next step, per deal | 7/13 | 8/13 |
+| Emails grouped into deals | All correct | All correct |
+| Facts invented | 0 | 0 |
+
+The "after fixes" column is less independent, because I fixed the tool using its mistakes on these same emails.
+
+**On 7 more emails I wrote to try to trick it,** the first run got 7/7 categories and 6/6 next steps. I ran them again after the fixes, while Gemini was overloaded, so the backup model answered nearly all the calls. The scores were the same, but it got more small details wrong.
+
+**How the labels were checked.** Before the first run, a second AI model labelled the emails without seeing my answers. Eight of my answers broke the labelling guide, which uses the category and next-step rules in `spec.md`. They were corrected, including four categories. Against my uncorrected labels, the first run would have scored 9/15.
+
+**What it gets wrong**
+- **Next steps are the weakest part.** After the fixes, all five misses are places where the tool's rule differs from my own judgment. For example, it declines Pixelon, but I'd ask to post after the exclusivity ends.
+- **It misses some details,** mostly in scam emails.
+- **It adds extra "missing details" flags,** even on deals she would decline.
+- **Results vary a little.** Repeating the first version five times gave 13 or 14 each time.
+
+15 emails is a small test: 13/15 means the true accuracy could be anywhere from about 62% to 96%. The main mistakes and their causes are in [eval/RESULTS.md](eval/RESULTS.md), and `.venv/bin/dealdesk evaluate` lists every one.
+
+## Cost and time
+
+Measured on the 15 emails with `gemini-3.5-flash-lite`, at Google's prices on 28 December 2026:
+
+| | Per email | 1,000 emails a day |
+|---|---|---|
+| Cost, including drafts | about $0.002 | about $2 a day |
+| Gemini calls | about 1.6 | about 1,600 a day |
+
+**Time.** A call usually takes 2 to 5 seconds when Gemini isn't limiting requests. During my runs, Gemini often made calls wait, because of rate limits and high demand on Google's side. The full inbox took between 2 and 6 minutes, mostly waiting.
+
+**At 1,000 emails a day,** cost isn't the problem. These are:
+- **Rate limits and outages.** My key slowed down after about 15 calls in a minute. At that speed, a day's emails would take nearly 2 hours. It would need a paid key with higher limits, and a queue that spreads out the work.
+- **Privacy.** Google may use free-tier content to improve its products. Real creators' emails need the paid tier.
+- **Storage.** The tool rereads the whole inbox each run. It would need a database, so it reads only new emails and updates only the deals they affect.
+- **Quality checks.** At this size, a 5% error rate means 50 wrong emails a day. I'd check a sample by hand each week and track which drafts creators edit.
+
+## With another week
+
+1. **Better answers for conflicts.** Pixelon pays well but clashes with an exclusivity that ends on 31 January. I'd have the tool suggest posting after that date instead of declining.
+2. **More test emails**, labelled by real creators. 15 is too few to trust a percentage.
+3. **Gmail connection**, read-only at first.
+4. **Past-deal history**, so a known brand gets more context. It would never switch off a warning.
+5. **Attachments.** FitNest sent its brief as an attachment, which the tool can't read.
+6. **A proper test of the backup model,** scored on the main 15 emails too.
+
+## How I used AI coding tools
+
+I built this with Claude Code, following a plan, design, build and test process.
+
+- **Claude wrote** the code, the tests, most of the documents and this README. It also ran the evaluation.
+- **I chose** the main design, Python and Gemini, how to treat low offers, free products and unsure emails, and what to leave out. Several of these were options Claude laid out. `DECISIONS.md` says who suggested what.
+- **I wrote** the expected answers for the 15 emails, plus 7 test emails of my own.
+- **A separate Claude agent reviewed the code** before the first real run. It found serious bugs, such as misreading "Rs.40,000".
+- **A second Claude model checked my labels** by labelling the emails without seeing mine. Every change is listed in [eval/LABEL_REVIEW.md](eval/LABEL_REVIEW.md).

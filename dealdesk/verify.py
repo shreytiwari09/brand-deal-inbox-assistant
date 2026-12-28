@@ -201,6 +201,11 @@ def check_date(iso: str, quote: str, received: date) -> bool:
     return False
 
 
+# "15 to 25 November" or "25 January - 5 February", but not two separate dates in one sentence.
+DATE_RANGE = re.compile(
+    r"\d(?:st|nd|rd|th)?(?:\s+[a-z]{3,9})?\s*(?:to|and|till|until|[-\u2013\u2014])\s*(?:[a-z]{3,9}\s+)?\d", re.IGNORECASE)
+
+
 def window_start(quote: str, last: date) -> date:
     """The first day of a window such as "25 January to 5 February"."""
     days = [last]

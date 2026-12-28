@@ -8,10 +8,13 @@ import re
 import unicodedata
 from collections.abc import Collection
 
+from dealdesk.loading import split_quoted
 from dealdesk.models import Email, EmailFacts, Fact, Flag, Trust
 from dealdesk.verify import quote_found
 
 AGENCY_NOTE = "Agency link not confirmed"
+ATTACHMENT = re.compile(r"(?<!strings )\battach(?:ed|ing|ments?)\b|\bPFA\b", re.IGNORECASE)
+ATTACHMENT_NOTE = "Mentions an attachment, which this tool can't read"
 UNUSUALLY_HIGH_FEE = 3.0  # times the creator's own rate
 
 ADDRESS = re.compile(r"<?[^<>\s]+@[^<>\s]+>?")
@@ -165,5 +168,7 @@ def assess(
     if facts.suggested_category == "scam_or_phishing" and not hard:
         soft.append(Flag(code="suspected_scam", reason=facts.reason, quote=facts.reason_quote))
 
+    if ATTACHMENT.search(split_quoted(email.body)[0]):
+        notes.append(ATTACHMENT_NOTE)
     level = "dont_reply" if hard else "check_first" if soft else "no_warning"
     return Trust(level=level, flags=hard + soft, notes=notes)

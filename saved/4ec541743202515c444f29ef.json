@@ -1,0 +1,14 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "deal-8: draft",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 224,
+    "output_tokens": 66,
+    "thinking_tokens": 0,
+    "seconds": 2.05
+  },
+  "answer": {
+    "text": "Thanks for the offer. I'd need this to be a paid collaboration. My usual rate for this work is ₹60,000. Could you match that? Could you tell me the posting date and how long you would use the content, including in paid ads?"
+  }
+}

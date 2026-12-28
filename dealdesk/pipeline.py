@@ -15,6 +15,7 @@ from dealdesk.models import (
 from dealdesk.reader import read_email
 from dealdesk.rules import categorise, fee_ratio, flags, match_checks, next_step, value_inr
 from dealdesk.trust import AGENCY_NOTE, assess, registered_domain
+from dealdesk.verify import DATE_RANGE, window_start
 
 DUE_SOON = timedelta(days=3)
 WORKERS = 4
@@ -92,11 +93,14 @@ def _email_flags(read: dict[str, ReadEmail], id: str, deal: Deal, profile: Profi
 
 
 def _next_deadline(terms: dict[str, Term], today: date) -> date | None:
-    days = [
-        date.fromisoformat(terms[name].value)
-        for name in ("reply_by", "deliver_by", "post_on")
-        if name in terms and terms[name].status == "stated" and not terms[name].check_this
-    ]
+    days = []
+    for name in ("reply_by", "deliver_by", "post_on"):
+        if name in terms and terms[name].status == "stated" and not terms[name].check_this:
+            last = date.fromisoformat(terms[name].value)
+            quote = terms[name].quote or ""
+            if name == "post_on" and DATE_RANGE.search(quote):
+                days.append(window_start(quote, last))
+            days.append(last)
     return min((day for day in days if day >= today), default=None)
 
 

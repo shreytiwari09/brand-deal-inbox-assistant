@@ -68,7 +68,8 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
     """What the reply must say. These sentences also work as the fallback reply."""
     failed = {check.name for check in checks if check.result == "fail"}
     codes = {flag.code for flag in deal.trust.flags}
-    missing = [QUESTIONS[item] for item in missing_details(deal.terms)]
+    # The longest question goes last, so the sentence stays easy to read.
+    missing = sorted((QUESTIONS[item] for item in missing_details(deal.terms)), key=lambda q: "paid ads" in q)
     rate = rate_for(deal.terms, profile)
 
     if step == "accept":
@@ -83,7 +84,8 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
             reason = "This isn't the kind of content I make, so I'll pass on this one."
         return ["Thanks for thinking of me.", reason]
 
-    points = ["Thanks for the offer."]
+    has_offer = any(name in deal.terms for name in ("deliverables", "fee", "payment_type"))
+    points = ["Thanks for the offer." if has_offer else "Thanks for reaching out."]
     if step == "negotiate":
         payment = deal.terms.get("payment_type")
         if payment and payment.value == "gifting":

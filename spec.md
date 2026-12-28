@@ -165,9 +165,10 @@ Found by testing on invented emails and by a code review, before the real run.
 
 - **Contact names:** "Hi Riya" is never read as the sender's name, so drafts no longer greet the brand as Riya.
 - **Trick emails without an offer:** if an email only tries to instruct an AI, it is marked as a suspected scam and shown under "Check before replying" with its warning. It used to count as spam, which hid the warning.
-- **Posting windows:** for "15 to 25 November", the last day is used as the date. When checking exclusivity, the first day counts, so part of a window can't fall inside the Nova Phones deal.
+- **Posting windows:** for "15 to 25 November", the summary shows the first day until it has passed, then the last. When checking exclusivity, the first day counts, so part of a window can't fall inside the Nova Phones deal.
 - **Vague emails:** a message that names only the brand still gets a deal entry, so the brand isn't lost.
 - **Early requests for GST details, a home address or a personal phone number** now count as a warning sign.
 - **Agencies:** drafts ask for the brand to confirm that the agency is handling the campaign.
 - **Missing brand:** if the only company named is the sender's own, and it isn't an agency, it is used as the brand.
 - **Failed calls:** temporary failures are retried for about a minute. If the main model still fails, `gemini-3.1-flash-lite` is used instead. The model behind each answer is saved with it.
+- **Clearer summary:** each card shows the sender's real address, any change in pay, the rupee value of dollar pay, and a note if the email mentions an attachment. The line at the top counts suspected scams as well as clear ones.
