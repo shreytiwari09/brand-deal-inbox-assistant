@@ -23,9 +23,11 @@ cd brand-deal-inbox-assistant
 make demo
 ```
 
-**Or just look:** [the same results as a web page](https://shreytiwari09.github.io/brand-deal-inbox-assistant/). Open a deal to see the exact words behind each finding, highlighted in the email.
+**Or use the web page:** [open the demo](https://shreytiwari09.github.io/brand-deal-inbox-assistant/), choose Riya and press "Assess my emails". Open a deal to see the exact words behind each finding, highlighted in the email.
 
-`make demo` needs no API key. It replays real Gemini answers saved in `saved/`, and the summary says so. The web page uses the same answers. If your default Python is older, use `make demo PYTHON=python3.12`.
+**Try to break it there.** Add or remove emails, change her rates or rules, then run it live with your own Gemini key. There is no server: this same Python code runs in your browser. The key stays in the tab's memory and is sent only to Google. Don't paste private emails, because Google may use free-tier content to improve its products.
+
+`make demo` needs no API key. It replays real Gemini answers saved in `saved/`, and the summary says so. The web page replays the same answers until you run it live. If your default Python is older, use `make demo PYTHON=python3.12`.
 
 To call Gemini yourself:
 
@@ -94,7 +96,8 @@ I considered two other designs. One big prompt for the whole inbox is quicker to
 | `drafts.py`, `report.py`, `web.py` | Write replies, the summary and the web page's data |
 | `pipeline.py` | Runs the steps in order |
 | `evaluate.py` | Scoring |
-| `web/` | The web page, in React. It only displays what Python decided |
+| `browser.py` | Lets the same pipeline run inside a web page |
+| `web/` | The web page, in React. It shows what Python decided, and runs the Python with Pyodide for live runs |
 
 The full design is in [spec.md](spec.md).
 

@@ -94,3 +94,12 @@ Deals are in the same order as the terminal summary. Emails in a deal are newest
 **Hosting:** `pages.yml` builds `web/` and publishes `web/dist` with GitHub's official Pages actions, on a push to `master` that touches `web/`, or by hand. Least permissions.
 
 **Check:** `npm run build` passes. Take screenshots with local Chrome at 390x844 and 1440x900 for: the list, a normal deal, the three-email Dew Lab deal, a scam, the trick email ("Urgent partnership"), and How it works. Look at them, fix what is wrong, then look again.
+
+## Changed after this plan
+
+The first version only displayed saved results. The page now also:
+- starts with choosing the creator, then has an Overview tab (key numbers and the rules every email is checked against) and an Emails tab
+- shows the waiting emails first, then assesses them. On the untouched sample it replays saved answers and says so
+- lets visitors edit the emails and the creator's details, and assess them live with their own Gemini key
+
+Live runs use the repo's own Python, run in the browser by Pyodide, so there is still no server and no second copy of the rules. The key is kept in memory only.
