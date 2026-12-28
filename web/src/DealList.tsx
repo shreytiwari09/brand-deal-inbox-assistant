@@ -21,15 +21,15 @@ function Row({ deal, current }: { deal: Deal; current: boolean }) {
   );
 }
 
-export default function DealList({ inbox, current, wide }: { inbox: Inbox; current?: string; wide: boolean }) {
+export default function DealList({ inbox, current, alone }: { inbox: Inbox; current?: string; alone: boolean }) {
   const need = inbox.deals.filter((deal) => deal.section === "attention").length;
   const scams = inbox.scam_emails;
-  const Main = wide ? "div" : "main"; // on a wide screen the open deal is the main part
+  const Main = alone ? "main" : "div"; // beside an open deal, the deal is the main part
   return (
     <Main className="list">
       <header>
-        <h1>
-          {inbox.creator}, {need} {plural(need, "deal needs", "deals need")} you
+        <h1 tabIndex={-1}>
+          {need === 0 ? "Nothing needs you today" : `${inbox.creator}, ${need} ${plural(need, "deal needs", "deals need")} you`}
         </h1>
         {scams > 0 && (
           <p className="scam-line">

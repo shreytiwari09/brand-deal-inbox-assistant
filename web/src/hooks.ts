@@ -1,6 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-const read = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, ""));
+function read(): string {
+  const hash = window.location.hash.replace(/^#\/?/, "");
+  try {
+    return decodeURIComponent(hash);
+  } catch {
+    return hash; // a mangled address matches nothing, like any unknown one
+  }
+}
 
 /** The part of the address after "#": a deal id, "how-it-works", or nothing. */
 export function useRoute(): string {

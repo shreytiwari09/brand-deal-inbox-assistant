@@ -25,19 +25,19 @@ export default function App() {
     if (wide) document.querySelector("nav [aria-current]")?.scrollIntoView({ block: "nearest" });
     if (from === route) return;
     window.scrollTo(0, 0);
-    if (wide) return;
-    // On a phone each screen replaces the last, so focus follows: into the deal, or back to its row.
-    const target = route
-      ? document.querySelector<HTMLElement>("main h2")
-      : document.querySelector<HTMLElement>(`a[href="#${CSS.escape(from)}"]`);
-    target?.focus({ preventScroll: !!route });
+    // Focus follows the change of screen: into what was opened, or on a phone back to its row.
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+    const opened = wide || route ? find("main h2") : find(`a[href="#${CSS.escape(from)}"]`);
+    // On a phone the row has to scroll into view; everywhere else nothing should move.
+    (opened ?? find("h1"))?.focus({ preventScroll: wide || !!route });
   }, [route, wide, how, chosen]);
 
-  const showList = wide || (!deal && !how);
+  const pane = Boolean(deal || how);
+  const showList = wide || !pane;
   return (
-    <div className="app">
-      {showList && <DealList inbox={inbox} wide={wide} current={how ? "how-it-works" : deal?.id} />}
-      {(deal || how) && (
+    <div className={pane ? "app two" : "app"}>
+      {showList && <DealList inbox={inbox} alone={!pane} current={how ? "how-it-works" : deal?.id} />}
+      {pane && (
         <main className="pane">
           {how ? <HowItWorks inbox={inbox} /> : deal && <DealView key={deal.id} deal={deal} />}
         </main>

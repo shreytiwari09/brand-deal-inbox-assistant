@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Category from "./Category";
 import Draft from "./Draft";
 import MarkedEmail from "./MarkedEmail";
+import { useMedia } from "./hooks";
 import { AlertIcon, BackIcon, CheckIcon } from "./icons";
 import type { Deal, Finding } from "./types";
 
@@ -16,17 +17,21 @@ export default function DealView({ deal }: { deal: Deal }) {
   const marked = concerns.filter((finding) => finding.quoted);
   const unmarked = concerns.filter((finding) => !finding.quoted);
   const chosen = selected ? byId.get(selected) : undefined;
+  // Matches the media query in styles.css that puts the notes beside the email.
+  const beside = useMedia("(min-width: 71rem)");
 
   // One quiet line above the email: how many there are, and what the highlighting means.
   const lead = [
     deal.emails.length > 1 ? `${deal.emails.length} emails, newest first.` : "",
-    deal.findings.some((finding) => finding.quoted) ? "Highlighted words are the proof. Tap a note to find it." : "",
+    deal.findings.some((finding) => finding.quoted) ? "Highlighted words are the proof. Tap any underlined or highlighted text to match them up." : "",
   ].join(" ").trim();
 
-  const showWords = (id: string) => {
+  const showWords = (id: string, byKeyboard: boolean) => {
     setSelected(id);
-    document.querySelector(`mark[data-findings~="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({ block: "center", behavior: calm() });
+    const words = document.querySelector<HTMLElement>(`mark[data-findings~="${CSS.escape(id)}"]`);
+    // On a phone the words can be a screen away, so a keyboard user is taken to them.
+    if (byKeyboard && !window.matchMedia("(min-width: 900px)").matches) words?.focus({ preventScroll: true });
+    words?.scrollIntoView({ block: "center", behavior: calm() });
   };
   const showNote = (id: string) => {
     setSelected(id);
@@ -40,7 +45,7 @@ export default function DealView({ deal }: { deal: Deal }) {
   const note = (finding: Finding, content = <>{finding.text}</>) =>
     finding.quoted ? (
       <button type="button" id={`note-${finding.id}`} className={`note ${finding.kind}`}
-        aria-pressed={selected === finding.id} onClick={() => showWords(finding.id)}>
+        aria-pressed={selected === finding.id} onClick={(event) => showWords(finding.id, event.detail === 0)}>
         {content}
       </button>
     ) : (
@@ -73,7 +78,39 @@ export default function DealView({ deal }: { deal: Deal }) {
       );
     };
 
-    return (
+    const concernNotes = concerns.length > 0 && (
+    <>
+      {marked.length > 0 && <ul>{marked.map(concern)}</ul>}
+      {unmarked.length > 0 && (
+        <>
+          {marked.length > 0 && <h3>Also worth knowing</h3>}
+          <ul>{unmarked.map(concern)}</ul>
+        </>
+      )}
+    </>
+  );
+  const passedNotes = (good.length > 0 || deal.passed !== null) && (
+    <div className="passed">
+      <h3>{deal.passed !== null ? `${deal.passed} of 5 checks passed` : "Checks passed"}</h3>
+      <ul>
+        {good.map((finding) => (
+          <li key={finding.id}>{note(finding, <><CheckIcon /><span>{finding.text}</span></>)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+  const emails = (
+    <section key="emails" className="emails" aria-label="Email">
+      {lead && <p className="soft lead">{lead}</p>}
+      {deal.emails.map((email) => (
+        <MarkedEmail key={email.id} email={email} findings={byId} selected={selected} onSelect={showNote} />
+      ))}
+    </section>
+  );
+  const notes = (key: string, label: string, content: ReactNode) =>
+    content && <section key={key} className="notes" aria-label={label}>{content}</section>;
+
+  return (
       <>
       <div className={chosen ? "deal captioned" : "deal"}>
         <a className="back" href="#">
@@ -103,36 +140,9 @@ export default function DealView({ deal }: { deal: Deal }) {
         {facts.length > 0 && <ul className="terms" aria-label="What they're offering">{facts.map(fact)}</ul>}
 
         <div className={lead ? "review led" : "review"}>
-          {deal.findings.length > facts.length && (
-            <section className="notes" aria-label="Notes">
-              {marked.length > 0 && <ul>{marked.map(concern)}</ul>}
-              {unmarked.length > 0 && (
-                <>
-                  <h3>Also worth knowing</h3>
-                  <ul>{unmarked.map(concern)}</ul>
-                </>
-              )}
-              {(good.length > 0 || deal.passed !== null) && (
-                <div className="passed">
-                  <h3>{deal.passed !== null ? `${deal.passed} of 5 checks passed` : "Checks passed"}</h3>
-                  <ul>
-                    {good.map((finding) => (
-                      <li key={finding.id}>
-                        {note(finding, <><CheckIcon /><span>{finding.text}</span></>)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </section>
-          )}
-
-          <section className="emails" aria-label="Email">
-            {lead && <p className="soft lead">{lead}</p>}
-            {deal.emails.map((email) => (
-              <MarkedEmail key={email.id} email={email} findings={byId} selected={selected} onSelect={showNote} />
-            ))}
-          </section>
+          {beside
+            ? [emails, notes("all", "Notes", (concernNotes || passedNotes) && <>{concernNotes}{passedNotes}</>)]
+            : [notes("concerns", "Problems and warnings", concernNotes), emails, notes("passed", "Checks", passedNotes)]}
         </div>
 
         <Draft deal={deal} />

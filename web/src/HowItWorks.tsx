@@ -30,8 +30,8 @@ export default function HowItWorks({ inbox }: { inbox: Inbox }) {
       </p>
       <h3>Check it yourself</h3>
       <p>
-        The saved Gemini answers are in the repository. <code>make live</code> runs the whole thing again with your own
-        key.
+        The saved Gemini answers are in the repository. <code>make demo</code> replays them without a key.{" "}
+        <code>make live</code> asks Gemini again with your own key.
       </p>
       <p>This page is a demo built from saved Gemini answers. It can't send anything.</p>
       <a className="text-link" href="https://github.com/shreytiwari09/brand-deal-inbox-assistant">
