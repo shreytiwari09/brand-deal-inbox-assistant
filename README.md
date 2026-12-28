@@ -249,7 +249,21 @@ Measured on the 15 emails with `gemini-3.5-flash-lite`, at Google's prices on 28
 
 ## How I used AI coding tools
 
-I built this with Claude Code, following a plan, design, build and test process.
+I built this with Claude Code. I followed the stages in Anthropic's [AI-native SDLC playbook](https://academy.claude.com/courses/ai-native-sdlc-playbook/introduction), cut down for a small tool. The intent, design and build plan were written and committed before any code.
+
+| Stage | What I did with Claude | Result |
+|---|---|---|
+| Research | Looked into how to use AI without handing over the decisions, then into this problem: grouping deals, trick emails, fair scoring and Gemini's costs | Notes that fed the design |
+| Plan | Read the brief, then answered Claude's questions about what matters to Riya and what the tool must never do | [intent.md](intent.md) |
+| Design | Compared three approaches, chose one and approved the design | [spec.md](spec.md) |
+| Build | Approved a 10-step plan. Claude built it in small steps, with tests | [plan.md](plan.md), and [docs/web-plan.md](docs/web-plan.md) for the web page |
+| Test | Labelled the emails, locked the code, ran it, then fixed what it got wrong | [eval/](eval) |
+| Deploy | Checked a fresh clone and published the web page | This repo |
+
+**Skills I used in Claude Code:** deep research; Superpowers for brainstorming, planning, test-first coding and running several agents; and Impeccable and Hallmark for the web page's design. For the web page, Sonnet agents did most of the building and Opus agents reviewed it.
+
+**Who did what**
+
 
 - **Claude wrote** the code, the tests, most of the documents and this README. It also ran the evaluation.
 - **I labelled** the 15 emails by hand, before the tool saw them.
