@@ -8,3 +8,5 @@ MY_TASKS.md
 output/
 *.egg-info/
 .superpowers/
+node_modules/
+web/dist/
