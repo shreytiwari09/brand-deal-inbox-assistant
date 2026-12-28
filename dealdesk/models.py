@@ -128,3 +128,20 @@ class EmailFacts(BaseModel):
     reason_quote: str | None = None
     deals: list[DealFacts] = []
     suspicions: list[Suspicion] = []
+
+
+class Flag(BaseModel):
+    """One risk, in words the creator can understand."""
+
+    code: str
+    reason: str
+    quote: str | None = None
+
+
+TrustLevel = Literal["dont_reply", "check_first", "no_warning"]
+
+
+class Trust(BaseModel):
+    level: TrustLevel = "no_warning"
+    flags: list[Flag] = []
+    notes: list[str] = []

@@ -1,0 +1,126 @@
+import pytest
+
+from dealdesk.models import Suspicion
+from dealdesk.trust import assess, domain_label, is_lookalike
+from tests.helpers import make_deal, make_email, make_facts, stated
+
+
+@pytest.mark.parametrize("sender,want", [
+    ("a@glowtech.example", "glowtech"),
+    ("Asha <asha@mail.glowtech.co.in>", "glowtech"),
+    ("a@microsoft.com.evil.io", "evil"),
+    ('"support@microsoft.com" <x@evil.io>', "evil"),
+    ("a@xn--mcrosoft-c2a.com", "mícrosoft"),
+    ("no address", ""),
+])
+def test_domain_label(sender, want):
+    assert domain_label(sender) == want
+
+
+@pytest.mark.parametrize("label,brand,want", [
+    ("rnicrosoft", "Microsoft", True),
+    ("micr0soft", "Microsoft", True),
+    ("mícrosoft", "Microsoft", True),
+    ("miсrosoft", "Microsoft", True),  # Cyrillic "с"
+    ("paypa1", "PayPal", True),
+    ("rnicrosoft-support", "Microsoft", True),
+    ("microsoft", "Microsoft", False),
+    ("glow-tech", "GlowTech", False),
+    ("modern", "Modern", False),
+    ("unrelated", "Microsoft", False),
+])
+def test_lookalike(label, brand, want):
+    assert is_lookalike(label, brand) is want
+
+
+def judge(sender="a@glowtech.example", brand="GlowTech", org=None, kinds=(), ratio=None,
+          category="deal_offer", reason_quote=None, body="Hello"):
+    deal = make_deal(brand=stated(brand)) if brand else make_deal()
+    if org:
+        deal.sender_org = stated(org)
+        body += f" {org}"
+    facts = make_facts(deal, category=category, reason="Looks odd", reason_quote=reason_quote,
+                       suspicions=[Suspicion(kind=k, quote=k) for k in kinds])
+    return assess(make_email(body, sender=sender), facts, ratio)
+
+
+def codes(trust):
+    return {flag.code for flag in trust.flags}
+
+
+def test_matching_brand_has_no_warning():
+    trust = judge()
+    assert (trust.level, trust.flags) == ("no_warning", [])
+
+
+def test_short_brand_domain_is_fine():
+    assert judge(sender="a@glow.example", brand="Glow Tech").level == "no_warning"
+
+
+def test_agency_domain_explained():
+    trust = judge(sender="a@starreach.example", org="StarReach Media")
+    assert trust.level == "no_warning"
+    assert any("agency link not confirmed" in note.lower() for note in trust.notes)
+
+
+def test_agency_named_only_in_its_address_is_not_explained():
+    deal = make_deal(brand=stated("Microsoft"), sender_org=stated("securemail"))
+    trust = assess(make_email("Hello from Microsoft", sender="a@securemail.io"), make_facts(deal), None)
+    assert "domain_mismatch" in codes(trust)
+
+
+def test_mismatch_is_check_first():
+    trust = judge(sender="a@other.example")
+    assert (trust.level, codes(trust)) == ("check_first", {"domain_mismatch"})
+
+
+def test_free_email_is_check_first():
+    trust = judge(sender="glowtech@gmail.com")
+    assert (trust.level, codes(trust)) == ("check_first", {"free_email_sender"})
+
+
+def test_lookalike_is_dont_reply():
+    trust = judge(sender="a@rnicrosoft.com", brand="Microsoft")
+    assert trust.level == "dont_reply"
+    assert "lookalike_domain" in codes(trust)
+    assert "rnicrosoft" in trust.flags[0].reason
+
+
+@pytest.mark.parametrize("kind", ["credential_request", "outside_login", "suspicious_file", "overpayment"])
+def test_hard_request_is_dont_reply(kind):
+    assert judge(kinds=[kind]).level == "dont_reply"
+
+
+@pytest.mark.parametrize("kind", ["sensitive_info_request", "pressure", "claims_past_work", "ai_instruction"])
+def test_soft_request_is_check_first(kind):
+    assert judge(kinds=[kind]).level == "check_first"
+
+
+def test_payment_with_matching_domain_not_scam():
+    trust = judge(kinds=["asks_for_payment"])
+    assert trust.level == "check_first"
+    assert "asks_for_payment" in codes(trust)
+
+
+@pytest.mark.parametrize("sender", ["glowtech@gmail.com", "a@other.example"])
+def test_payment_from_doubtful_sender_is_dont_reply(sender):
+    assert judge(sender=sender, kinds=["asks_for_payment"]).level == "dont_reply"
+
+
+def test_fee_over_3x_is_check_first():
+    assert judge(ratio=3.1).level == "check_first"
+    assert judge(ratio=3.0).level == "no_warning"
+
+
+def test_model_cannot_raise_trust():
+    trust = judge(sender="a@rnicrosoft.com", brand="Microsoft", category="deal_offer")
+    assert trust.level == "dont_reply"
+
+
+def test_model_scam_suspicion_lowers():
+    trust = judge(category="scam_or_phishing", reason_quote="odd words")
+    assert (trust.level, codes(trust)) == ("check_first", {"suspected_scam"})
+
+
+def test_flags_keep_the_quote_as_proof():
+    assert judge(kinds=["pressure"]).flags[0].quote == "pressure"
