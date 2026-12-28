@@ -1,6 +1,7 @@
 """Run every step in order."""
 
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
+from concurrent.futures import Executor, ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Literal
 
@@ -133,13 +134,15 @@ def _order(result: DealResult, today: date) -> tuple:
 
 def run(
     inbox: list[Email], profile: Profile, client: ModelClient, own_phone: str | None,
-    mode: Literal["saved", "live"],
+    mode: Literal["saved", "live"], executor: Callable[[int], Executor] | None = None,
 ) -> Result:
+    """`executor` makes what runs the calls, given a number of workers. The default uses threads."""
+    make_pool = executor or ThreadPoolExecutor
     def read_one(email: Email) -> ReadEmail:
         facts, problems = read_email(email, profile, client, own_phone)
         return ReadEmail(email=email, facts=facts, problems=problems)
 
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with make_pool(WORKERS) as pool:
         read = list(pool.map(read_one, inbox))
     # Oldest first, so an agency that introduced itself once stays explained.
     agencies: set[str] = set()
@@ -151,7 +154,7 @@ def run(
     by_id = {item.email.id: item for item in read}
 
     deals = group(read, client)
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with make_pool(WORKERS) as pool:
         results = list(pool.map(lambda deal: _decide(deal, by_id, profile, client), deals))
 
     emails = []
