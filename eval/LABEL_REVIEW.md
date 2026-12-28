@@ -1,6 +1,6 @@
 # How the expected answers were checked
 
-1. I labelled all 15 emails, and wrote and labelled 7 test emails of my own. Those first answers are kept unchanged in `labels_original.json` and `holdout_labels_original.json`.
+1. I labelled all 15 emails, and 7 extra test emails. Those first answers are kept unchanged in `labels_original.json` and `holdout_labels_original.json`.
 2. The tool's code was then locked (git tag `frozen-run-1`).
 3. A second AI model (Claude Sonnet) labelled the same emails from the same guide, without seeing my answers or the tool.
 4. Claude compared the two sets. It changed an answer only if it contradicted the guide or the email's own facts. Judgment calls stayed as I wrote them.

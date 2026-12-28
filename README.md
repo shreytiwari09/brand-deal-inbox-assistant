@@ -115,7 +115,7 @@ I labelled all 15 emails by hand, then locked the code before the first real run
 
 The "after fixes" column is less independent, because I fixed the tool using its mistakes on these same emails.
 
-**On 7 more emails I wrote to try to trick it,** the first run got 7/7 categories and 6/6 next steps. I ran them again after the fixes, while Gemini was overloaded, so the backup model answered nearly all the calls. The scores were the same, but it got more small details wrong.
+**On 7 extra emails meant to trick it,** the first run got 7/7 categories and 6/6 next steps. I ran them again after the fixes, while Gemini was overloaded, so the backup model answered nearly all the calls. The scores were the same, but it got more small details wrong.
 
 **How the labels were checked.** Before the first run, a second AI model labelled the emails without seeing my answers. Eight of my answers broke the labelling guide, which uses the category and next-step rules in `spec.md`. They were corrected, including four categories. Against my uncorrected labels, the first run would have scored 9/15.
 
@@ -159,8 +159,20 @@ Measured on the 15 emails with `gemini-3.5-flash-lite`, at Google's prices on 28
 I built this with Claude Code, following a plan, design, build and test process.
 
 - **Claude wrote** the code, the tests, most of the documents and this README. It also ran the evaluation.
-- **I chose** the main design, Python and Gemini, how to treat low offers, free products and unsure emails, and what to leave out. Several of these were options Claude laid out, and some, such as Gemini reading and Python deciding, were its recommendation.
-- **I wrote** the expected answers for the 15 emails, plus 7 test emails of my own.
+- **I labelled** the 15 emails by hand, before the tool saw them.
+- **My ideas that shaped the product:**
+  - Riya has one minute before a shoot, so show her who is writing, why to trust them or not, and the key point. Cut the greetings and filler.
+  - Catch lookalike names such as "RNICROSOFT" for Microsoft.
+  - Put urgent and valuable deals first, but keep a well-paid offer lower if it looks like a scam.
+  - Hide her private details from the AI, and treat emails only as text, so they can't make it do anything.
+  - Have a second model check my labels, so my own slips wouldn't distort the score.
+  - Fall back to another Gemini model when the main one is overloaded.
+  - Build a web page for people who don't use a terminal. Start from the creator and her rules, then assess the inbox, and let visitors change the emails and rules and use their own key.
+- **I decided** between options Claude laid out:
+  - Gemini reads and Python decides, which Claude recommended.
+  - "4 of 5 checks passed" with reasons. I first wanted a score, and changed my mind.
+  - Low offers and free products are Riya's call, and unsure emails are shown with a warning.
+  - Drafts are always in English and can state her usual rate.
 - **A separate Claude agent reviewed the code** before the first real run. It found serious bugs, such as misreading "Rs.40,000".
 - **Claude agents also built the web page.** Before submitting, I had another agent, which hadn't seen the earlier discussion, judge the project against the task. It found a bug where a failed live run wiped the demo's saved answers.
 - **A second Claude model checked my labels** by labelling the emails without seeing mine. Every change is listed in [eval/LABEL_REVIEW.md](eval/LABEL_REVIEW.md).

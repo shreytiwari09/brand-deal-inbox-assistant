@@ -18,9 +18,9 @@ All scores use the corrected labels in `expected.json`. How they were checked is
 
 With only 15 emails, 13/15 means the true accuracy could be anywhere from about 62% to 96%.
 
-## My 7 test emails
+## The 7 extra test emails
 
-I wrote these to try to trick the tool.
+These are meant to trick the tool.
 
 | | First run | After fixes, mostly the backup model |
 |---|---|---|
