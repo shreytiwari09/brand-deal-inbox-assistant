@@ -29,7 +29,8 @@ from dealdesk.loading import mask
 from dealdesk.models import Email, Profile
 from dealdesk.pipeline import run
 from dealdesk.web import _profile as shown_profile, page_json
-from dealdesk.report import WIDTH, clean, visible
+from dealdesk.report import FORMATS, WIDTH, clean, visible
+from dealdesk.rules import inr
 
 # The web page's four sections: a symbol, a colour that reads on light and dark, and what to do.
 LOOK = {
@@ -628,7 +629,8 @@ class App:
             fields = [(label, d[key], ("set", key)) for label, key in
                       (("Name", "name"), ("Niche", "niche"), ("Own email (hidden from the AI)", "email"),
                        ("Today's date", "today"))]
-            fields += [(f"Rate: {key.replace('_', ' ')}", rate, ("rate", key)) for key, rate in rates.items()]
+            fields += [(f"Rate for {FORMATS[key][0] if key in FORMATS else key.replace('_', ' ')}", inr(rate), ("rate", key))
+                       for key, rate in rates.items()]
             fields += [("Content rule", rule, ("rule", i)) for i, rule in enumerate(rules)]
             fields.append(("Add a content rule", "", ("rule", len(rules))))
             fields += [("Exclusive deal", f"{x['brand']}, {x['category']}, until {x['until']}", ("deal", i))
