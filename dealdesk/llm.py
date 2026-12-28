@@ -9,6 +9,7 @@ from typing import Any, Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 MODEL = "gemini-3.5-flash-lite"
+USD_PER_MILLION = {"input": 0.30, "output": 2.50}  # Google's price, 28 Dec 2026. Thinking counts as output.
 PYTHON_ONLY_FIELDS = {"check_this"}
 
 Answer = TypeVar("Answer", bound=BaseModel)
@@ -20,6 +21,14 @@ class CallUsage(BaseModel):
     output_tokens: int
     thinking_tokens: int
     seconds: float
+
+
+def cost_usd(usage: list[CallUsage]) -> float:
+    return sum(
+        call.input_tokens * USD_PER_MILLION["input"]
+        + (call.output_tokens + call.thinking_tokens) * USD_PER_MILLION["output"]
+        for call in usage
+    ) / 1_000_000
 
 
 class ModelError(Exception):
@@ -75,15 +84,9 @@ def _saved_path(folder: Path, model: str, system: str, payload: str, schema: typ
 
 
 class GeminiClient:
-    def __init__(self, model: str, save_dir: str | Path, sdk: Any = None):
-        self.model, self.save_dir = model, Path(save_dir)
+    def __init__(self, model: str, save_dir: str | Path, sdk: Any):
+        self.model, self.save_dir, self.sdk = model, Path(save_dir), sdk
         self.usage: list[CallUsage] = []
-        if sdk is None:
-            from google import genai
-            from google.genai import types
-
-            sdk = genai.Client(http_options=types.HttpOptions(timeout=60_000))
-        self.sdk = sdk
 
     def ask(self, system: str, payload: str, schema: type[Answer], label: str) -> Answer:
         path = _saved_path(self.save_dir, self.model, system, payload, schema)

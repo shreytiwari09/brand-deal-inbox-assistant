@@ -1,0 +1,185 @@
+"""Write the results: a summary for the creator, the drafts, and full data."""
+
+import re
+import textwrap
+import unicodedata
+from datetime import date
+
+from dealdesk.models import Profile, Term
+from dealdesk.pipeline import DealResult, Result
+from dealdesk.rules import inr
+
+WIDTH = 88
+INDENT = " " * 7
+SECTIONS = [
+    ("attention", "Needs attention"), ("check", "Check before replying"),
+    ("quick", "Quick replies"), ("none", "No action needed"),
+]
+FORMATS = {
+    "instagram_reel": ("Reel", "Reels"), "instagram_story": ("Story", "Stories"),
+    "youtube_integration": ("YouTube integration", "YouTube integrations"),
+    "youtube_dedicated_video": ("YouTube video", "YouTube videos"), "other": ("other item", "other items"),
+}
+TRUST = {
+    "dont_reply": "Don't reply", "check_first": "Check first",
+    "no_warning": "No warning signs found (sender not verified)",
+}
+STEPS = {
+    "accept": "Accept, if you like it", "negotiate": "Negotiate", "ask_for_details": "Ask for details",
+    "decline": "Decline politely", "ignore": "Ignore", "report": "Report it. Don't click, sign in or pay",
+}
+MARKS = {"fail": "✗", "not_stated": "?"}
+JOINERS = {"\u200c", "\u200d"}  # Needed to write some Hindi letters.
+
+
+def clean(text: object) -> str:
+    """Make email text harmless to display: one line, no formatting, no live links."""
+    kept = "".join(
+        " " if char in "\r\n\t" else char for char in str(text)
+        if char in "\r\n\t" or char in JOINERS or unicodedata.category(char) not in ("Cc", "Cf")
+    )
+    kept = kept.translate(str.maketrans({"`": "'", "<": "‹", ">": "›"}))
+    kept = kept.replace("://", "[:]//")
+    kept = re.sub(r"www\.", "www[.]", kept, flags=re.IGNORECASE)
+    return " ".join(kept.split())
+
+
+def _short(text: object, limit: int = 160) -> str:
+    text = clean(text)
+    return text if len(text) <= limit else f"{text[:limit].rstrip()}..."
+
+
+def _wrap(first: str, text: str, later: str = INDENT) -> list[str]:
+    return textwrap.wrap(text, WIDTH, initial_indent=first, subsequent_indent=later,
+                         break_long_words=False, break_on_hyphens=False) or [first.rstrip()]
+
+
+def _day(value: date) -> str:
+    return f"{value.day} {value:%b}"
+
+
+def _pay(terms: dict[str, Term]) -> str:
+    fee, kind = terms.get("fee"), terms.get("payment_type")
+    if fee and fee.value.amount is not None:
+        amount = fee.value.amount
+        text = {"INR": inr(amount), "USD": f"${amount:,.0f}"}.get(fee.value.currency, f"{amount:,.0f}")
+        if fee.value.basis == "per_item":
+            text += " each"
+        if fee.check_this:
+            return f"{text} (check this)"
+        return f"{text} (not final)" if fee.status == "ambiguous" else text
+    if kind and kind.value == "gifting":
+        return "free products, no cash"
+    return "pay not stated"
+
+
+def _work(terms: dict[str, Term]) -> str:
+    if "deliverables" not in terms:
+        return "work not stated"
+    return " + ".join(
+        f"{item.count} {FORMATS[item.format][item.count != 1]}" for item in terms["deliverables"].value)
+
+
+def _title(result: DealResult, subjects: dict[str, str]) -> str:
+    brand = result.deal.terms.get("brand")
+    if brand and brand.value:
+        return _short(brand.value, 60)
+    return f'"{_short(subjects[result.deal.email_ids[0]], 60)}"'
+
+
+def _card(result: DealResult, subjects: dict[str, str], titles: dict[str, str]) -> list[str]:
+    deal = result.deal
+    if result.unread:
+        return [titles[deal.id], "I couldn't read this email. Please open it yourself."]
+    has_offer = result.category not in ("spam", "scam_or_phishing")
+    headline = [titles[deal.id]]
+    if has_offer:
+        headline += [_work(deal.terms), _pay(deal.terms)]
+        if result.due:
+            headline.append(f"next date {_day(result.due)}")
+    lines = _wrap("", " · ".join(headline), "  ")
+    if len(deal.email_ids) > 1:
+        lines.append(f"{INDENT}{len(deal.email_ids)} emails, latest terms shown")
+
+    if result.category != "spam":
+        lines.append(f"TRUST  {TRUST[deal.trust.level]}")
+        for note in deal.trust.notes:
+            lines += _wrap(INDENT, note)
+        for flag in deal.trust.flags:
+            lines += _wrap(f"{INDENT}! ", _short(flag.reason), INDENT + "  ")
+            if flag.quote:
+                lines += _wrap(f"{INDENT}  ", f'"{_short(flag.quote)}"', INDENT + "  ")
+        for other in deal.possible_same_as:
+            lines.append(f"{INDENT}Possibly the same deal as {titles[other]}")
+        if deal.claims_same_as:
+            lines += _wrap(INDENT, f"Claims to be about your {titles[deal.claims_same_as]} deal, but the sender doesn't match")
+
+    if has_offer:
+        passed = sum(check.result == "pass" for check in result.checks)
+        unknown = sum(check.result == "not_stated" for check in result.checks)
+        lines.append(f"MATCH  {passed} of 5 checks passed" + (f", {unknown} not stated" if unknown else ""))
+        proof = {flag.reason: flag.quote for flag in result.flags}
+        for check in result.checks:
+            if check.result != "pass":
+                lines += _wrap(f"{INDENT}{MARKS[check.result]} ", _short(check.reason), INDENT + "  ")
+                if proof.get(check.reason):
+                    lines += _wrap(f"{INDENT}  ", f'"{_short(proof[check.reason])}"', INDENT + "  ")
+        for flag in result.flags:
+            if flag.code in ("missing_details", "deadline_impossible"):
+                lines += _wrap(f"{INDENT}! ", _short(flag.reason), INDENT + "  ")
+
+    step = STEPS[result.next_step]
+    if result.next_step == "ignore" and result.category == "scam_or_phishing":
+        step = "Don't reply until you've checked the sender yourself"
+    lines.append(f"DO     {step}" + (" (your call)" if result.your_call else "")
+                 + (" → draft ready" if result.draft else ""))
+    return lines
+
+
+def _fence(lines: list[str]) -> str:
+    return "\n".join(["```text", *lines, "```"])
+
+
+def _labels(result: Result) -> tuple[dict[str, str], dict[str, str]]:
+    subjects = {email.id: email.subject for email in result.emails}
+    return subjects, {item.deal.id: _title(item, subjects) for item in result.deals}
+
+
+def summary_md(result: Result, profile: Profile) -> str:
+    subjects, titles = _labels(result)
+    count = {key: sum(item.section == key for item in result.deals) for key, _ in SECTIONS}
+    scams = sum(item.deal.trust.level == "dont_reply" for item in result.deals)
+    parts = [f"# {profile.name.split()[0]}'s brand inbox, {_day(profile.today)} {profile.today.year}"]
+    if scams:
+        parts.append(f"**{scams} likely scam{'s' if scams > 1 else ''} in your inbox. "
+                     "Don't click, sign in or pay. Details are at the bottom.**")
+    parts.append(f"{len(result.emails)} emails read. {count['attention']} need attention, "
+                 f"{count['check']} to check first, {count['quick']} quick replies.")
+    if result.mode == "saved":
+        parts.append("_Demo: built from saved Gemini responses, not a live run._")
+    for key, heading in SECTIONS:
+        items = [item for item in result.deals if item.section == key]
+        if items:
+            parts.append(f"## {heading}")
+            parts += [_fence(_card(item, subjects, titles)) for item in items]
+    width = max((len(email.id) for email in result.emails), default=0)
+    parts += ["## Every email", _fence([
+        f"{clean(email.id):<{width}}  {email.category:<16}  {_short(email.subject, 50)}" for email in result.emails
+    ])]
+    return "\n\n".join(parts) + "\n"
+
+
+def drafts_md(result: Result, profile: Profile) -> str:
+    _, titles = _labels(result)
+    parts = ["# Draft replies", "Nothing here has been sent. Read and edit each one before you use it."]
+    for item in result.deals:
+        if item.draft:
+            heading = _fence([f"{titles[item.deal.id]}: {STEPS[item.next_step]}", "DRAFT, NOT SENT", "",
+                              *[line for part in item.draft.replace("`", "'").split("\n")
+                                for line in (_wrap("", part, "") if part else [""])]])
+            parts.append(heading)
+    return "\n\n".join(parts) + "\n"
+
+
+def results_json(result: Result) -> str:
+    return result.model_dump_json(indent=2)

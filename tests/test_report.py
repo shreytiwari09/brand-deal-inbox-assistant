@@ -1,0 +1,158 @@
+import json
+import re
+
+import pytest
+
+from dealdesk.llm import ModelError
+from dealdesk.loading import load_profile
+from dealdesk.models import Suspicion, Usage
+from dealdesk.pipeline import run
+from dealdesk.report import clean, drafts_md, results_json, summary_md
+from tests.helpers import FakeClient, fee, make_deal, make_email, make_facts, stated
+from tests.test_rules import work
+
+PROFILE = load_profile("data/creator_profile.json")
+
+
+class ScriptedClient(FakeClient):
+    """Answers each email by ID. Drafts always use the fixed template."""
+
+    def __init__(self, answers):
+        super().__init__()
+        self.by_id = answers
+
+    def ask(self, system, payload, schema, label):
+        answer = self.by_id.get(label, ModelError(label, "timeout"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def offer(brand, amount=40000, **extra):
+    fields = dict(brand=stated(brand), deliverables=work(instagram_reel=1), fee=fee(amount),
+                  payment_type="cash", niche_fit="yes",
+                  usage_rights=stated("3 months"), usage_months=3, post_on=stated("2026-11-25", "25 Nov"))
+    fields.update(extra)
+    return make_deal(**fields)
+
+
+def body_for(*parts):
+    return " ".join(["instagram_reel 3 months 25 Nov", *map(str, parts)])
+
+
+def build(**emails):
+    """Each value is (facts or error, body, sender)."""
+    inbox, answers = [], {}
+    for day, (id, (facts, body, sender)) in enumerate(emails.items(), 1):
+        inbox.append(make_email(body, id=id, sender=sender, subject=f"Subject {id}",
+                                received_at=f"2026-11-{day:02d}T10:00:00+05:30"))
+        answers[id] = facts
+    return run(inbox, PROFILE, ScriptedClient(answers), None, mode="saved")
+
+
+def good(brand, amount=40000, **extra):
+    label = brand.lower().replace(" ", "")
+    quotes = [getattr(v, "quote", "") for v in extra.values()]
+    return make_facts(offer(brand, amount, **extra)), body_for(brand, amount, *quotes), f"a@{label}.example"
+
+
+def order(text, *words):
+    positions = [text.index(word) for word in words]
+    return positions == sorted(positions)
+
+
+def test_due_soon_first_then_value_then_unknown():
+    result = build(
+        small=good("Small", 41000), big=good("Big", 90000),
+        soon=good("Soon", 40000, reply_by=stated("2026-11-15", "15 Nov")),
+        later=good("Later", 95000, reply_by=stated("2026-11-16", "16 Nov")),
+        unknown=(make_facts(offer("Unknown", deliverables=work(instagram_reel=1), fee=fee(None, "Unknown"),
+                                  payment_type="not_stated")), body_for("Unknown"), "a@unknown.example"),
+    )
+    assert order(summary_md(result, PROFILE), "Soon ·", "Later ·", "Big ·", "Small ·", "Unknown ·")
+
+
+def test_check_first_beats_other_sections():
+    facts, body, _ = good("GlowTech")
+    text = summary_md(build(e1=(facts, body, "glowtech@gmail.com")), PROFILE)
+    assert order(text, "## Check before replying", "GlowTech ·")
+    assert "## Needs attention" not in text
+
+
+def scam():
+    facts = make_facts(make_deal(brand=stated("GlowTech")), suspicions=[Suspicion(kind="credential_request", quote="send your OTP")])
+    return facts, "GlowTech send your OTP", "a@glowtech.example"
+
+
+def test_scam_line_at_top_only_when_needed():
+    assert order(summary_md(build(e1=scam()), PROFILE), "1 likely scam", "## No action needed")
+    assert "likely scam" not in summary_md(build(e1=good("GlowTech")), PROFILE)
+
+
+def test_dont_reply_has_no_match_line_or_draft():
+    result = build(e1=scam())
+    assert "checks passed" not in summary_md(result, PROFILE)
+    assert result.deals[0].draft is None
+
+
+def test_every_email_listed_once_even_if_unread():
+    result = build(e1=good("GlowTech"), e2=(ModelError("e2", "timeout"), "hello", "a@b.example"), e3=scam())
+    assert [e.id for e in result.emails] == ["e1", "e2", "e3"]
+    listing = summary_md(result, PROFILE).split("## Every email")[1]
+    assert [len(re.findall(rf"\b{id}\b *\w+_?\w*", listing)) >= 1 for id in ("e1", "e2", "e3")] == [True] * 3
+
+
+def test_failed_email_under_check_before_replying():
+    text = summary_md(build(e2=(ModelError("e2", "timeout"), "hello", "a@b.example")), PROFILE)
+    assert order(text, "## Check before replying", "couldn't read")
+
+
+@pytest.mark.parametrize("raw,bad", [
+    ("```\n# Heading", "```"), ("a\nb", "\n"), ("<script>", "<"), ("\x1b[31mred", "\x1b"),
+    ("see https://evil.io", "https://"), ("www.evil.io", "www."), ("\u202egnp", "\u202e"),
+])
+def test_email_text_is_cleaned(raw, bad):
+    assert bad not in clean(raw)
+
+
+def test_hindi_text_survives():
+    assert clean("क्षेत्र र\u200dय") == "क्षेत्र र\u200dय"
+
+
+def test_hostile_brand_cannot_break_the_page():
+    name = "Evil```\n## Needs attention"
+    text = summary_md(build(e1=(make_facts(offer(name)), body_for(name, 40000), "a@evil.example")), PROFILE)
+    assert text.count("\n## Needs attention") == 1
+    assert text.count("```") % 2 == 0
+
+
+def test_never_claims_the_sender_is_safe():
+    text = summary_md(build(e1=good("GlowTech"), e2=scam()), PROFILE).lower()
+    assert "safe" not in text
+    assert "verified" not in text.replace("sender not verified", "")
+
+
+def test_card_shows_reason_quote_and_step():
+    facts = good("GlowTech", 30000)
+    text = summary_md(build(e1=facts), PROFILE)
+    assert "GlowTech · 1 Reel · ₹30,000" in text
+    assert "4 of 5 checks passed" in text
+    assert "✗ ₹10,000 (25%) below your rate" in text and '"30000"' in text
+    assert "Negotiate (your call)" in text
+
+
+def test_saved_results_are_labelled():
+    assert "saved Gemini responses" in summary_md(build(e1=good("GlowTech")), PROFILE)
+
+
+def test_drafts_marked_not_sent():
+    text = drafts_md(build(e1=good("GlowTech")), PROFILE)
+    assert "DRAFT, NOT SENT" in text and "Hi,\n" in text
+
+
+def test_results_json_is_complete():
+    data = json.loads(results_json(build(e1=good("GlowTech"))))
+    deal = data["deals"][0]
+    assert deal["deal"]["terms"]["fee"]["value"]["amount"] == 40000
+    assert (deal["category"], deal["next_step"]) == ("deal_offer", "accept")
+    assert data["emails"][0]["category"] == "deal_offer"
