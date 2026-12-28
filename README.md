@@ -149,6 +149,7 @@ Measured on the 15 emails with `gemini-3.5-flash-lite`, at Google's prices on 28
 4. **Past-deal history**, so a known brand gets more context. It would never switch off a warning.
 5. **Attachments.** FitNest sent its brief as an attachment, which the tool can't read.
 6. **A proper test of the backup model,** scored on the main 15 emails too.
+7. **Many creators, not one.** Logins, and a Postgres database for each creator's emails, deals and rules. I left this out because the task has one creator and 15 emails, and her details are short enough to send with every email. Vector search would only earn its place once there are years of past deals to look through.
 
 ## How I used AI coding tools
 
