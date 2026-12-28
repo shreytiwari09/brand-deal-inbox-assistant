@@ -108,6 +108,7 @@ class GeminiClient:
         sleep: Callable[[float], None] = time.sleep, backup: str | None = None,
     ):
         self.model, self.save_dir, self.sdk, self.sleep, self.backup = model, Path(save_dir), sdk, sleep, backup
+        self.main_failed = False
         self.usage: list[CallUsage] = []
 
     def ask(self, system: str, payload: str, schema: type[Answer], label: str) -> Answer:
@@ -140,9 +141,8 @@ class GeminiClient:
         self, system: str, payload: str, schema: type[Answer], label: str
     ) -> tuple[Answer, CallUsage]:
         # Try the main model, waiting longer each time. Then do the same with the backup.
-        plan = [(self.model, wait) for wait in (*RETRY_WAITS, 0)]
-        if self.backup:
-            plan += [(self.backup, wait) for wait in (*RETRY_WAITS, 0)]
+        models = [self.backup] if self.main_failed else [self.model, self.backup]
+        plan = [(model, wait) for model in models if model for wait in (*RETRY_WAITS, 0)]
         for attempt, (model, wait) in enumerate(plan, start=1):
             started = time.perf_counter()
             try:
@@ -153,6 +153,8 @@ class GeminiClient:
                     raise ModelError(label, f"request failed ({type(error).__name__})") from error
                 if wait:
                     self.sleep(wait)
+                else:
+                    self.main_failed = True  # Later calls in this run skip the main model.
         seconds = round(time.perf_counter() - started, 2)
         if response.status != "completed":
             raise ModelError(label, f"answer was {response.status}")

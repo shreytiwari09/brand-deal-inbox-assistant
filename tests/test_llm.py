@@ -175,3 +175,11 @@ def test_cost_uses_each_models_own_price():
 
     assert cost_usd([used(MODEL)]) == pytest.approx(2.80)
     assert cost_usd([used(BACKUP_MODEL)]) == pytest.approx(1.75)
+
+
+def test_rest_of_the_run_goes_straight_to_the_backup(tmp_path):
+    sdk = FlakySDK(*[Failure(503)] * 4)
+    client = with_backup(tmp_path, sdk)
+    client.ask("sys", "first", EmailFacts, "email_01")
+    client.ask("sys", "second", EmailFacts, "email_02")
+    assert [request["model"] for request in sdk.requests] == ["main"] * 4 + ["backup"] * 2

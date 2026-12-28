@@ -169,3 +169,5 @@ Found by testing on invented emails and by a code review, before the real run.
 - **Vague emails:** a message that names only the brand still gets a deal entry, so the brand isn't lost.
 - **Early requests for GST details, a home address or a personal phone number** now count as a warning sign.
 - **Agencies:** drafts ask for the brand to confirm that the agency is handling the campaign.
+- **Missing brand:** if the only company named is the sender's own, and it isn't an agency, it is used as the brand.
+- **Failed calls:** temporary failures are retried for about a minute. If the main model still fails, `gemini-3.1-flash-lite` is used instead. The model behind each answer is saved with it.
