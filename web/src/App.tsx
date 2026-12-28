@@ -32,8 +32,8 @@ export default function App() {
     live.clear();
     run.reset();
   });
-  // A link straight to a sample deal shows it, as long as the samples are untouched.
-  const sampleDeal = space.pristine && !live.result && saved.deals.some((item) => item.id === route);
+  // A link straight to a sample deal shows it, as long as the samples are untouched and no live run is involved.
+  const sampleDeal = space.pristine && !live.result && !live.running && !live.error && saved.deals.some((item) => item.id === route);
   const run = useRun(saved.arrivals.length, sampleDeal, space.pristine);
 
   const results = live.result ?? (space.pristine && run.finished ? saved : null);

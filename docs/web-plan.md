@@ -102,4 +102,4 @@ The first version only displayed saved results. The page now also:
 - shows the waiting emails first, then assesses them. On the untouched sample it replays saved answers and says so
 - lets visitors edit the emails and the creator's details, and assess them live with their own Gemini key
 
-Live runs use the repo's own Python, run in the browser by Pyodide, so there is still no server and no second copy of the rules. The key is kept in memory only.
+Live runs use the repo's own Python, run in the browser by Pyodide, so there is still no server and no second copy of the rules. The key is kept in memory only. A live run downloads five Python packages from cdn.jsdelivr.net, checked against the hashes in our own copy of the lock file, and calls Google. Until then the page contacts no other site.

@@ -25,8 +25,9 @@ export const MOCK_EMAILS: RawEmail[] = holdout;
 export const MAX_EMAILS = 20;
 export const MAX_CHARS = 5000;
 
-const EMAILS_KEY = "emails";
-const DETAILS_KEY = "details";
+// Other sites under the same github.io address share this storage, so the names say whose they are.
+const EMAILS_KEY = "brand-deal-inbox.emails";
+const DETAILS_KEY = "brand-deal-inbox.details";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const text = (value: unknown, max = MAX_CHARS) => typeof value === "string" && value.length <= max;
@@ -59,7 +60,9 @@ const isDetails = (value: unknown): value is Details => {
   const d = value as Details;
   try {
     return object(d.platforms) && object(d.base_rates_inr) && Array.isArray(d.content_rules)
-      && Array.isArray(d.current_exclusivity) && problems(d).length === 0;
+      && Array.isArray(d.current_exclusivity) && text(d.today) && d.content_rules.every((rule) => text(rule))
+      && d.current_exclusivity.every((x) => [x.brand, x.category, x.until, x.terms].every((value) => text(value)))
+      && problems(d).length === 0;
   } catch {
     return false; // a field has the wrong type
   }

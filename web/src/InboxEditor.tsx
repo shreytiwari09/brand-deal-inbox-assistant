@@ -2,6 +2,9 @@ import { useState, type FormEvent } from "react";
 import { longDate } from "./format";
 import { MAX_CHARS, MAX_EMAILS, MOCK_EMAILS, SAMPLE_EMAILS, type Workspace } from "./workspace";
 
+// "name@brand.com" or "Asha <asha@brand.com>"
+const SENDER = /^(?:[^<>]*<[^\s<>]+@[^\s<>]+\.[^\s<>]+>|[^\s<>]+@[^\s<>]+\.[^\s<>]+)$/;
+
 const blank = (date: string) => ({ from: "", subject: "", body: "", date });
 
 /** The emails waiting to be assessed. Read them, remove them, add your own. */
@@ -24,7 +27,7 @@ export default function InboxEditor({ space, locked }: { space: Workspace; locke
     event.preventDefault();
     const { from, subject, body, date } = form!;
     const wrong = full ? fullNote
-      : !/^\S+@\S+\.\S+$/.test(from.trim()) ? "Add who it is from, like name@brand.com."
+      : !SENDER.test(from.trim()) || from.length > 200 ? "Add who it is from, like Asha <asha@brand.com>."
       : !body.trim() ? "Write the message."
       : body.length > MAX_CHARS ? `The message is too long. Keep it under ${MAX_CHARS.toLocaleString("en-IN")} characters.`
       : subject.length > 200 ? "Keep the subject under 200 characters."
@@ -65,7 +68,7 @@ export default function InboxEditor({ space, locked }: { space: Workspace; locke
           {form && (
             <form className="fields" onSubmit={add} noValidate>
               <label htmlFor="email-from">From</label>
-              <input type="email" autoComplete="off" {...field("from")} />
+              <input type="text" inputMode="email" autoComplete="off" {...field("from")} />
               <label htmlFor="email-subject">Subject</label>
               <input type="text" {...field("subject")} />
               <label htmlFor="email-body">Message</label>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const KEY = "assessed";
+const KEY = "brand-deal-inbox.assessed";
 const STEP_MS = 450; // the same for every email: it is a replay, not live work
 
 // Storage can be switched off; then the finished state just isn't remembered.

@@ -3,7 +3,7 @@ name: Publish the web page
 on:
   push:
     branches: [master]
-    paths: ["web/**", "dealdesk/**", "data/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "dealdesk/**", "data/**", "eval/holdout_emails.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

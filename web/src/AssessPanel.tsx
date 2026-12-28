@@ -58,7 +58,7 @@ export default function AssessPanel({ space, run, live, saved, results, editing 
             ? `Read ${p.done} of ${p.total} emails` : "Deciding and writing replies"}
         </p>
         <Bar done={done} total={total} />
-        <p className="soft">A live run with your Gemini key. About 5 seconds an email, longer if Google is busy.</p>
+        <p className="soft">A live run with your Gemini key. Often 5 to 15 seconds an email. If Google is busy it waits and retries, which can take minutes.</p>
         <button type="button" className="secondary" onClick={live.cancel}>Cancel</button>
       </div>
     );
@@ -75,8 +75,9 @@ export default function AssessPanel({ space, run, live, saved, results, editing 
         </a>
       </p>
       <p className="soft">
-        The key stays in this tab, goes only to Google and is forgotten on reload. On Google's free tier, emails may be
-        used to improve its products, so don't paste private emails. About 5 seconds an email, longer if Google is busy.
+        The key stays in this tab, goes only to Google and is forgotten on reload. If your browser offers to save it, say no.
+        On Google's free tier, emails may be used to improve its products, so don't paste private emails. A run often
+        takes 5 to 15 seconds an email, longer if Google is busy.
       </p>
       <button type="submit" className="primary" disabled={!live.key.trim() || count === 0}>Assess with Gemini</button>
     </form>
@@ -125,7 +126,7 @@ export default function AssessPanel({ space, run, live, saved, results, editing 
             </button>
           </div>
           <p className="soft">"Assess my emails" replays saved Gemini answers. No key needed.</p>
-          {asking && keyForm}
+          {(asking || live.error) && keyForm}
         </>
       ) : results ? (
         <a className="primary" href="#emails">Back to the results</a>
