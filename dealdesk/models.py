@@ -1,7 +1,7 @@
 """Data types shared by every step."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -89,6 +89,7 @@ class DealFacts(BaseModel):
     product: Fact = Fact()
     platform: Fact = Fact()
     deliverables: list[Deliverable] = []
+    deliverables_change: Literal["full", "added"] = "full"
     fee: Fee = Fee()
     payment_type: Literal["cash", "gifting", "mixed", "not_stated"] = "not_stated"
     reply_by: Fact = Fact()
@@ -145,3 +146,38 @@ class Trust(BaseModel):
     level: TrustLevel = "no_warning"
     flags: list[Flag] = []
     notes: list[str] = []
+
+
+class ReadEmail(BaseModel):
+    """An email with what we learned from it. No facts means it could not be read."""
+
+    email: Email
+    facts: EmailFacts | None = None
+    trust: Trust | None = None
+    problems: list[str] = []
+
+
+class Term(BaseModel):
+    """One deal term and the email it came from."""
+
+    value: Any = None
+    quote: str | None = None
+    status: Status = "stated"
+    email_id: str
+    check_this: bool = False
+
+
+class Usage(BaseModel):
+    text: str
+    months: float | None = None
+    perpetual: bool = False
+
+
+class Deal(BaseModel):
+    id: str
+    email_ids: list[str]
+    terms: dict[str, Term] = {}
+    history: list[tuple[str, Term]] = []
+    trust: Trust = Trust()
+    possible_same_as: list[str] = []
+    claims_same_as: str | None = None

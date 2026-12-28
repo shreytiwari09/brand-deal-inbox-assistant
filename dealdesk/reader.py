@@ -23,7 +23,7 @@ FACTS
 DEAL FIELDS
 - brand: who is being advertised. sender_org: who the writer works for (an agency or the brand itself). contact: the person's name.
 - campaign: a named campaign. product: what is promoted.
-- deliverables: "instagram_reel", "instagram_story", "youtube_integration" (a segment inside a video), "youtube_dedicated_video" (a whole video), or "other".
+- deliverables: "instagram_reel", "instagram_story", "youtube_integration" (a segment inside a video), "youtube_dedicated_video" (a whole video), or "other". deliverables_change is "added" if these are on top of earlier ones ("also add 2 stories"), else "full".
 - fee: what the creator would be paid. Never put here money the creator is asked to pay. amount is a full number ("40k" is 40000, "1.5 lakh" is 150000). basis is "per_item" if the fee is for each post, else "total". For a range use the higher number and status "ambiguous".
 - payment_type: "cash", "gifting" (only free products or services), "mixed", or "not_stated".
 - reply_by, deliver_by, post_on: value as YYYY-MM-DD. Work out relative dates from received_on.
