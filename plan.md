@@ -324,4 +324,4 @@ def test_report_lists_every_miss(): ...
 - [ ] **Step 9:** Decide whether a simple read-only page is worth adding.
 
 ## Shrey's checkpoint after every task
-Before the next task starts, Shrey explains: what this part does, why it works, and what breaks without it. Then the "because" for any related row in `DECISIONS.md` gets written.
+Before the next task starts, Shrey explains: what this part does, why it works, and what breaks without it.

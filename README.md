@@ -96,7 +96,7 @@ I considered two other designs. One big prompt for the whole inbox is quicker to
 | `evaluate.py` | Scoring |
 | `web/` | The web page, in React. It only displays what Python decided |
 
-The full design is in [spec.md](spec.md), and my decisions are in [DECISIONS.md](DECISIONS.md).
+The full design is in [spec.md](spec.md).
 
 ## Evaluation
 
@@ -155,7 +155,7 @@ Measured on the 15 emails with `gemini-3.5-flash-lite`, at Google's prices on 28
 I built this with Claude Code, following a plan, design, build and test process.
 
 - **Claude wrote** the code, the tests, most of the documents and this README. It also ran the evaluation.
-- **I chose** the main design, Python and Gemini, how to treat low offers, free products and unsure emails, and what to leave out. Several of these were options Claude laid out. `DECISIONS.md` says who suggested what.
+- **I chose** the main design, Python and Gemini, how to treat low offers, free products and unsure emails, and what to leave out. Several of these were options Claude laid out, and some, such as Gemini reading and Python deciding, were its recommendation.
 - **I wrote** the expected answers for the 15 emails, plus 7 test emails of my own.
 - **A separate Claude agent reviewed the code** before the first real run. It found serious bugs, such as misreading "Rs.40,000".
 - **Claude agents also built the web page.** Before submitting, I had another agent, which hadn't seen the earlier discussion, judge the project against the task. It found a bug where a failed live run wiped the demo's saved answers.
