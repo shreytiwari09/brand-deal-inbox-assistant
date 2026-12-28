@@ -82,7 +82,7 @@ def test_from_line_shows_the_address_that_was_judged(sender, shown):
 def test_long_address_keeps_its_real_domain():
     facts, body, _ = good("GlowTech")
     sender = f"a@glowtech.example.{'secure-login.' * 8}evil.example"
-    line = next(line for line in summary(e1=(facts, body, sender)).splitlines() if "evil" in line)
+    line = next(line for line in summary(e1=(facts, body, sender)).splitlines() if line.startswith("FROM"))
     assert line.endswith("evil.example")
 
 
