@@ -10,7 +10,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from dealdesk.evaluate import Label, baseline_category, check_labels, eval_report_md, score
-from dealdesk.llm import BACKUP_MODEL, MODEL, GeminiClient, MissingResponse, ReplayClient, cost_usd
+from dealdesk.llm import BACKUP_MODEL, MODEL, GeminiClient, KeyRejected, MissingResponse, ReplayClient, cost_usd
 from dealdesk.loading import load_inbox, load_profile
 from dealdesk.pipeline import Result, run
 from dealdesk.report import drafts_md, results_json, summary_md
@@ -29,13 +29,17 @@ def make_sdk() -> Any:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dealdesk", description="Turn brand emails into clear, checked deals.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, text in (("demo", "use saved Gemini responses; no key needed"), ("live", "call Gemini; needs a key in .env"),
+    for name, text in (("demo", "use saved Gemini responses; no key needed"),
+                       ("live", "call Gemini and save to output/live; needs a key in .env"),
                        ("evaluate", "score saved responses against hand-written answers"),
                        ("web", "write the web page's data from saved responses")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--inbox", default="data/inbox.json")
         command.add_argument("--profile", default="data/creator_profile.json")
-        command.add_argument("--saved", default="saved", help="folder for Gemini's saved responses")
+        saved = "output/live" if name == "live" else "saved"
+        command.add_argument("--saved", default=saved,
+                             help="folder to save Gemini's answers in; use `--saved saved` to refresh the demo"
+                             if name == "live" else "folder of saved Gemini responses to read")
         command.add_argument("--out", default="output")
         if name == "evaluate":
             command.add_argument("--labels", default="eval/expected.json")
@@ -59,6 +63,18 @@ def _usage_line(result: Result) -> str:
     note = f" {backup} used the backup model, {BACKUP_MODEL}." if backup else ""
     return (f"{len(seconds)} Gemini calls, about ${cost_usd(result.usage):.4f} in total. "
             f"Time per call: {seconds[len(seconds) // 2]:.1f}s typical, {seconds[-1]:.1f}s slowest.{note}")
+
+
+def _report_unread(result: Result) -> int:
+    """Say on stderr which part of a live run failed. Only a run with nothing read is an error."""
+    unread = [email for email in result.emails if email.facts is None]
+    if not unread:
+        return 0
+    if len(unread) == len(result.emails):
+        print(f"No email could be read. {unread[0].problems[0]}", file=sys.stderr)
+        return 1
+    print(f"{len(unread)} of {len(result.emails)} emails couldn't be read.", file=sys.stderr)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -96,9 +112,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         own_phone = os.environ.get("OWN_PHONE") or None
         result = run(inbox, profile, client, own_phone, mode)
+    except KeyRejected:
+        print("Gemini rejected the key. Check GEMINI_API_KEY in .env.", file=sys.stderr)
+        return 1
     except MissingResponse as error:
         print(f"There is no saved response for {error.label}. The inbox or the prompt has changed since the "
-              "responses were saved. Run `dealdesk live` with a Gemini key to create new ones.", file=sys.stderr)
+              "responses were saved. Run "
+              "`dealdesk live --saved saved` with a Gemini key to create new ones.", file=sys.stderr)
         return 1
 
     if args.command == "evaluate":
@@ -121,4 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     _write(result, summary, drafts_md(result, profile), Path(args.out))
     print(summary)
     print(f"{_usage_line(result)}\nSaved to {args.out}/: summary.md, drafts.md, results.json")
+    if args.command == "live":
+        print(f"Gemini's answers were saved in {args.saved.rstrip('/')}/")
+        return _report_unread(result)
     return 0

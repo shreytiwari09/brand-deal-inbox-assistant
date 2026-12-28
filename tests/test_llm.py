@@ -3,7 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from dealdesk.llm import BACKUP_MODEL, MODEL, CallUsage, GeminiClient, MissingResponse, ModelError, ReplayClient, cost_usd, strict_schema
+from dealdesk.llm import (
+    BACKUP_MODEL, MODEL, CallUsage, GeminiClient, KeyRejected, MissingResponse, ModelError, ReplayClient, cost_usd,
+    strict_schema,
+)
 from dealdesk.models import EmailFacts
 
 ANSWER = EmailFacts(suggested_category="spam", reason="bulk mail")
@@ -87,8 +90,8 @@ def test_schema_is_flat_and_hides_python_only_fields():
 
 
 class Failure(Exception):
-    def __init__(self, status_code):
-        super().__init__("failed")
+    def __init__(self, status_code, message="failed"):
+        super().__init__(message)
         self.status_code = status_code
 
 
@@ -122,7 +125,7 @@ def test_gives_up_after_the_last_wait(tmp_path):
     assert len(sdk.requests) == 4
 
 
-@pytest.mark.parametrize("code", [400, 401, 403])
+@pytest.mark.parametrize("code", [400, 404])
 def test_permanent_failure_is_not_repeated(tmp_path, code):
     sdk = FlakySDK(Failure(code))
     with pytest.raises(ModelError):
@@ -157,7 +160,7 @@ def test_backup_not_used_when_the_main_model_recovers(tmp_path):
 
 def test_backup_not_used_for_a_bad_key(tmp_path):
     sdk = FlakySDK(Failure(401))
-    with pytest.raises(ModelError):
+    with pytest.raises(KeyRejected):
         with_backup(tmp_path, sdk).ask("sys", "payload", EmailFacts, "email_01")
     assert len(sdk.requests) == 1
 
@@ -183,3 +186,17 @@ def test_rest_of_the_run_goes_straight_to_the_backup(tmp_path):
     client.ask("sys", "first", EmailFacts, "email_01")
     client.ask("sys", "second", EmailFacts, "email_02")
     assert [request["model"] for request in sdk.requests] == ["main"] * 4 + ["backup"] * 2
+
+
+@pytest.mark.parametrize("error", [
+    Failure(401), Failure(403), Failure(400, "API key not valid. Please pass a valid API key."),
+    Failure(400, "reason: API_KEY_INVALID"),
+])
+def test_rejected_key_stops_every_later_call_and_saves_nothing(tmp_path, error):
+    sdk = FlakySDK(error)
+    client = GeminiClient("model-x", tmp_path, sdk)
+    for label in ("email_01", "email_02"):
+        with pytest.raises(KeyRejected):
+            client.ask("sys", label, EmailFacts, label)
+    assert len(sdk.requests) == 1
+    assert not list(tmp_path.iterdir())

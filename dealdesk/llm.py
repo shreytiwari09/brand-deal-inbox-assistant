@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -54,6 +55,10 @@ class MissingResponse(Exception):
         self.label = label
 
 
+class KeyRejected(Exception):
+    """Gemini will not accept the API key."""
+
+
 class ModelClient(Protocol):
     usage: list[CallUsage]
 
@@ -96,6 +101,12 @@ def _is_temporary(error: Exception) -> bool:
         re.search(r"Timeout|Connection", type(error).__name__))
 
 
+def _is_key_rejected(error: Exception) -> bool:
+    code = getattr(error, "status_code", None)
+    text = f"{error} {getattr(error, 'body', '')}"
+    return code in (401, 403) or (code == 400 and bool(re.search(r"API.?key.?(not.valid|invalid|expired)", text, re.I)))
+
+
 def _saved_path(folder: Path, model: str, system: str, payload: str, schema: type[BaseModel]) -> Path:
     # Any change to the request gives a new name, so an outdated answer is never reused.
     request = json.dumps([model, system, payload, strict_schema(schema)], sort_keys=True)
@@ -109,12 +120,14 @@ class GeminiClient:
     ):
         self.model, self.save_dir, self.sdk, self.sleep, self.backup = model, Path(save_dir), sdk, sleep, backup
         self.main_failed = False
+        self.key_rejected = self.key_tried = False
+        self.first_call = threading.Lock()
         self.usage: list[CallUsage] = []
 
     def ask(self, system: str, payload: str, schema: type[Answer], label: str) -> Answer:
         path = _saved_path(self.save_dir, self.model, system, payload, schema)
         try:
-            answer, usage = self._call(system, payload, schema, label)
+            answer, usage = self._first_alone(system, payload, schema, label)
         except ModelError as error:
             # Saved too, so the demo shows the same failure.
             self._save(path, {"model": self.model, "label": label, "error": error.reason})
@@ -122,6 +135,30 @@ class GeminiClient:
         self.usage.append(usage)
         self._save(path, {"model": usage.model, "usage": usage.model_dump(), "answer": answer.model_dump()})
         return answer
+
+    def _first_alone(
+        self, system: str, payload: str, schema: type[Answer], label: str
+    ) -> tuple[Answer, CallUsage]:
+        """The first call runs on its own, so a rejected key stops the run before any other call."""
+        if not self.key_tried:
+            with self.first_call:
+                if not self.key_tried:
+                    try:
+                        return self._unless_rejected(system, payload, schema, label)
+                    finally:
+                        self.key_tried = True
+        return self._unless_rejected(system, payload, schema, label)
+
+    def _unless_rejected(
+        self, system: str, payload: str, schema: type[Answer], label: str
+    ) -> tuple[Answer, CallUsage]:
+        if self.key_rejected:
+            raise KeyRejected()
+        try:
+            return self._call(system, payload, schema, label)
+        except KeyRejected:
+            self.key_rejected = True
+            raise
 
     def _send(self, model: str, system: str, payload: str, schema: type[BaseModel]) -> Any:
         return self.sdk.interactions.create(
@@ -149,6 +186,8 @@ class GeminiClient:
                 response = self._send(model, system, payload, schema)
                 break
             except Exception as error:
+                if _is_key_rejected(error):
+                    raise KeyRejected() from error
                 if attempt == len(plan) or not _is_temporary(error):
                     raise ModelError(label, f"request failed ({type(error).__name__})") from error
                 if wait:
