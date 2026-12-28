@@ -4,10 +4,12 @@ import re
 import textwrap
 import unicodedata
 from datetime import date
+from typing import NamedTuple
 
-from dealdesk.models import Deal, Fee, Profile, Term
+from dealdesk.models import Deal, Fee, Flag, Profile, Term
 from dealdesk.pipeline import DealResult, Result
-from dealdesk.rules import inr, newer_unclear
+from dealdesk.rules import inr, missing_details, newer_unclear
+from dealdesk.trust import HARD, PAYMENT
 
 WIDTH = 88
 INDENT = " " * 7
@@ -32,17 +34,35 @@ TERM_NAMES = {
     "fee": "the pay", "deliverables": "the work", "usage_rights": "how they can use your content",
     "reply_by": "the reply date", "deliver_by": "the due date", "post_on": "the posting date",
 }
-MARKS = {"fail": "✗", "not_stated": "?"}
+CATEGORIES = {
+    "deal_offer": "Real offer", "needs_more_info": "Needs details", "not_a_fit": "Doesn't fit",
+    "scam_or_phishing": "Likely scam", "spam": "Spam",
+}
+HARD_SIGNS = {"lookalike_domain", PAYMENT[0], *(code for code, _ in HARD.values())}
+CHECK_TERMS = {"exclusivity": "exclusivity_hits", "content_rules": "rule_hits", "pay": "fee", "usage": "usage_rights"}
 JOINERS = {"\u200c", "\u200d"}  # Needed to write some Hindi letters.
+
+
+class Finding(NamedTuple):
+    """One thing to tell the creator. The terminal and the page both show these."""
+
+    kind: str  # problem, warning, unknown, good or fact
+    text: str
+    quote: str | None = None
+    email_id: str | None = None  # The email a term's quote came from.
+    mark: str = "!"  # The terminal's bullet.
+
+
+def visible(text: object) -> str:
+    """Remove control and invisible formatting characters. Line breaks and tabs stay."""
+    return "".join(
+        char for char in str(text)
+        if char in "\r\n\t" or char in JOINERS or unicodedata.category(char) not in ("Cc", "Cf"))
 
 
 def clean(text: object) -> str:
     """Make email text harmless to display: one line, no formatting, no live links."""
-    kept = "".join(
-        " " if char in "\r\n\t" else char for char in str(text)
-        if char in "\r\n\t" or char in JOINERS or unicodedata.category(char) not in ("Cc", "Cf")
-    )
-    kept = kept.translate(str.maketrans({"`": "'", "<": "‹", ">": "›"}))
+    kept = visible(text).translate(str.maketrans({"`": "'", "<": "‹", ">": "›"}))
     kept = kept.replace("://", "[:]//")
     kept = re.sub(r"www\.", "www[.]", kept, flags=re.IGNORECASE)
     return " ".join(kept.split())
@@ -108,6 +128,72 @@ def _work(terms: dict[str, Term]) -> str:
     return f"{text} (check this)" if terms["deliverables"].check_this else text
 
 
+def _is_hard(flag: Flag) -> bool:
+    return flag.code in HARD_SIGNS and not flag.reason.startswith("May be")
+
+
+def trust_findings(result: DealResult, titles: dict[str, str]) -> tuple[list[Finding], list[Finding], list[Finding]]:
+    """What to know about the sender: (notes, warning flags, links to other deals)."""
+    trust = result.deal.trust
+    notes = [Finding("warning", note, mark="") for note in trust.notes]
+    flags = [Finding("problem" if trust.level == "dont_reply" and _is_hard(flag) else "warning",
+                     flag.reason, flag.quote) for flag in trust.flags]
+    links = [Finding("warning", f"Possibly the same deal as {titles[other]}", mark="")
+             for other in result.deal.possible_same_as]
+    if claimed := result.deal.claims_same_as:
+        links.append(Finding(
+            "warning", f"Claims to be about your {titles[claimed]} deal, but the sender doesn't match", mark=""))
+    return notes, flags, links
+
+
+def change_findings(deal: Deal) -> list[Finding]:
+    """Newer terms that could not be proven."""
+    found = []
+    for name, term in newer_unclear(deal.terms).items():
+        quote = None if term.check_this else term.quote
+        said = f': "{_short(quote)}"' if quote else ""
+        found.append(Finding("warning", f"A newer email may change {TERM_NAMES[name]}{said}. Please check it",
+                             quote, term.email_id))
+    return found
+
+
+def match_findings(result: DealResult) -> list[Finding]:
+    """Failed checks, unknowns and gaps in an offer, each said once."""
+    if result.category in ("spam", "scam_or_phishing"):
+        return []
+    declining = result.next_step == "decline"
+    extra = [flag for flag in result.flags if flag.code == "deadline_impossible"
+             or (flag.code == "missing_details" and not declining)]
+    covered = set()  # Unknown checks that the "Unclear or missing" line already says.
+    if any(flag.code == "missing_details" for flag in extra):
+        missing = missing_details(result.deal.terms)
+        covered.add("usage")
+        if "the pay" in missing or "the exact pay" in missing:
+            covered.add("pay")
+
+    proof = {flag.reason: flag.quote for flag in result.flags}
+    found = []
+    for check in result.checks:
+        if check.result == "pass" or (check.result == "not_stated" and (declining or check.name in covered)):
+            continue
+        term = result.deal.terms.get(CHECK_TERMS.get(check.name, ""))
+        failed = check.result == "fail"
+        found.append(Finding("problem" if failed else "unknown", check.reason, proof.get(check.reason),
+                             term.email_id if term else None, "✗" if failed else "?"))
+    for flag in extra:
+        kind = "warning" if flag.code == "deadline_impossible" else "unknown"
+        term = next((t for t in result.deal.terms.values() if flag.quote and t.quote == flag.quote), None)
+        found.append(Finding(kind, flag.reason, flag.quote, term.email_id if term else None))
+    return found
+
+
+def action(result: DealResult) -> str:
+    """The next step in words."""
+    if result.next_step == "ignore" and result.category == "scam_or_phishing":
+        return "Don't reply until you've checked the sender yourself"
+    return STEPS[result.next_step]
+
+
 def _title(result: DealResult, subjects: dict[str, str]) -> str:
     brand = result.deal.terms.get("brand")
     if brand and brand.value:
@@ -131,42 +217,32 @@ def _card(result: DealResult, senders: dict[str, str], titles: dict[str, str]) -
     if has_offer and (change := _pay_change(deal)):
         lines.append(f"{INDENT}{change}")
 
-    for name, term in newer_unclear(deal.terms).items():
-        said = f': "{_short(term.quote)}"' if term.quote and not term.check_this else ""
-        lines += _wrap(f"{INDENT}! ", f"A newer email may change {TERM_NAMES[name]}{said}. Please check it", INDENT + "  ")
+    for found in change_findings(deal):
+        lines += _wrap(f"{INDENT}! ", found.text, INDENT + "  ")
 
     if result.category != "spam":
         lines += _wrap("FROM   ", ", ".join(dict.fromkeys(senders[id] for id in deal.email_ids)))
         lines.append(f"TRUST  {TRUST[deal.trust.level]}")
-        for note in deal.trust.notes:
-            lines += _wrap(INDENT, note)
-        for flag in deal.trust.flags:
-            lines += _wrap(f"{INDENT}! ", _short(flag.reason), INDENT + "  ")
-            if flag.quote:
-                lines += _wrap(f"{INDENT}  ", f'"{_short(flag.quote)}"', INDENT + "  ")
-        for other in deal.possible_same_as:
-            lines.append(f"{INDENT}Possibly the same deal as {titles[other]}")
-        if deal.claims_same_as:
-            lines += _wrap(INDENT, f"Claims to be about your {titles[deal.claims_same_as]} deal, but the sender doesn't match")
+        notes, flags, links = trust_findings(result, titles)
+        for found in notes:
+            lines += _wrap(INDENT, found.text)
+        for found in flags:
+            lines += _wrap(f"{INDENT}! ", _short(found.text), INDENT + "  ")
+            if found.quote:
+                lines += _wrap(f"{INDENT}  ", f'"{_short(found.quote)}"', INDENT + "  ")
+        for found in links:
+            lines += _wrap(INDENT, found.text)
 
     if has_offer:
         passed = sum(check.result == "pass" for check in result.checks)
         unknown = sum(check.result == "not_stated" for check in result.checks)
         lines.append(f"MATCH  {passed} of 5 checks passed" + (f", {unknown} not stated" if unknown else ""))
-        proof = {flag.reason: flag.quote for flag in result.flags}
-        for check in result.checks:
-            if check.result != "pass":
-                lines += _wrap(f"{INDENT}{MARKS[check.result]} ", _short(check.reason), INDENT + "  ")
-                if proof.get(check.reason):
-                    lines += _wrap(f"{INDENT}  ", f'"{_short(proof[check.reason])}"', INDENT + "  ")
-        for flag in result.flags:
-            if flag.code in ("missing_details", "deadline_impossible"):
-                lines += _wrap(f"{INDENT}! ", _short(flag.reason), INDENT + "  ")
+        for found in match_findings(result):
+            lines += _wrap(f"{INDENT}{found.mark} ", _short(found.text), INDENT + "  ")
+            if found.quote and found.mark != "!":
+                lines += _wrap(f"{INDENT}  ", f'"{_short(found.quote)}"', INDENT + "  ")
 
-    step = STEPS[result.next_step]
-    if result.next_step == "ignore" and result.category == "scam_or_phishing":
-        step = "Don't reply until you've checked the sender yourself"
-    lines.append(f"DO     {step}" + (" (your call)" if result.your_call else "")
+    lines.append(f"DO     {action(result)}" + (" (your call)" if result.your_call else "")
                  + (" → draft ready" if result.draft else ""))
     return lines
 
@@ -201,7 +277,8 @@ def summary_md(result: Result, profile: Profile) -> str:
             parts += [_fence(_card(item, senders, titles)) for item in items]
     width = max((len(email.id) for email in result.emails), default=0)
     parts += ["## Every email", _fence([
-        f"{clean(email.id):<{width}}  {email.category:<16}  {_short(email.subject, 50)}" for email in result.emails
+        f"{clean(email.id):<{width}}  {CATEGORIES[email.category]:<13}  {_short(email.subject, 50)}"
+        for email in result.emails
     ])]
     return "\n\n".join(parts) + "\n"
 

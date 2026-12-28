@@ -171,3 +171,46 @@ def test_agency_followup_is_not_flagged():
     )
     assert [d.deal.email_ids for d in result.deals] == [["e1", "e2"]]
     assert result.deals[0].deal.trust.level == "no_warning"
+
+
+def bare_offer(**extra):
+    """An offer with no pay and no usage terms, so both checks are unknown."""
+    deal = make_deal(brand=stated("GlowTech"), deliverables=work(instagram_reel=1), niche_fit="yes",
+                     post_on=stated("2026-11-25", "25 Nov"), **extra)
+    return make_facts(deal), "GlowTech instagram_reel 25 Nov fantasy app", "a@glowtech.example"
+
+
+def card(text):
+    return text.split("## Every email")[0]
+
+
+def test_missing_things_are_said_once():
+    text = card(summary_md(build(e1=bare_offer()), PROFILE))
+    assert "Unclear or missing: the pay, how long" in text
+    assert "? Pay is not stated" not in text and "? How long" not in text
+
+
+def test_other_unknowns_stay():
+    facts, body, sender = bare_offer()
+    facts.deals[0].niche_fit = "unclear"
+    assert "? Not clear if it fits your niche" in summary_md(build(e1=(facts, body, sender)), PROFILE)
+
+
+def test_declining_leaves_out_unknowns():
+    result = build(e1=bare_offer(rule_hits=[{"index": 0, "quote": "fantasy app"}]))
+    text = card(summary_md(result, PROFILE))
+    assert result.deals[0].next_step == "decline"
+    assert "✗ Breaks your rule" in text
+    assert "Unclear or missing" not in text and " ? " not in text
+
+
+def test_every_email_uses_plain_words():
+    result = build(e1=good("GlowTech"), e2=scam())
+    listing = summary_md(result, PROFILE).split("## Every email")[1]
+    assert "Real offer" in listing and "Likely scam" in listing and "_" not in listing
+    assert json.loads(results_json(result))["emails"][0]["category"] == "deal_offer"
+
+
+def test_dates_have_no_leading_zero():
+    late = good("GlowTech", post_on=stated("2026-11-01", "1 November"))
+    assert "already passed (1 Nov)" in summary_md(build(e1=late), PROFILE)

@@ -1,0 +1,175 @@
+import json
+from pathlib import Path
+
+from dealdesk import cli
+from dealdesk.llm import MODEL, ModelError, ReplayClient
+from dealdesk.loading import load_inbox
+from dealdesk.models import Suspicion
+from dealdesk.pipeline import run
+from dealdesk.web import page_json
+from tests.helpers import fee, make_deal, make_email, make_facts, stated
+from tests.test_report import PROFILE, ScriptedClient, body_for, offer
+from tests.test_rules import work
+
+KINDS = ["problem", "warning", "unknown", "good", "fact"]
+
+
+def export(*emails):
+    """Each value is (facts or error, body, sender, subject)."""
+    inbox, answers = [], {}
+    for day, (facts, body, sender, subject) in enumerate(emails, 1):
+        inbox.append(make_email(body, id=f"e{day}", sender=sender, subject=subject,
+                                received_at=f"2026-11-{day:02d}T10:00:00+05:30"))
+        answers[f"e{day}"] = facts
+    result = run(inbox, PROFILE, ScriptedClient(answers), None, mode="saved")
+    return json.loads(page_json(result, PROFILE, inbox))
+
+
+def one(facts, body, sender="a@glowtech.example", subject="Collab"):
+    return export((facts, body, sender, subject))["deals"][0]
+
+
+def joined(parts):
+    return "".join(part["text"] for part in parts)
+
+
+def marked(parts, id):
+    return "".join(part["text"] for part in parts if id in part["findings"])
+
+
+def finding(deal, start):
+    return next(item for item in deal["findings"] if item["text"].startswith(start))
+
+
+def warned(quote, body, subject="Collab"):
+    facts = make_facts(offer("GlowTech"), suspicions=[Suspicion(kind="pressure", quote=quote)])
+    return one(facts, body, subject=subject)
+
+
+def test_top_level_and_an_offer():
+    body = body_for("GlowTech", 30000)
+    data = export((make_facts(offer("GlowTech", 30000)), body, "a@glowtech.example", "Collab"))
+    assert (data["creator"], data["today"], data["emails_read"], data["scam_emails"]) == (
+        "Riya", "12 November 2026", 1, 0)
+    assert [s["id"] for s in data["sections"]] == ["attention", "check", "quick", "none"]
+    deal = data["deals"][0]
+    assert (deal["title"], deal["category"], deal["work"], deal["pay"], deal["due"]) == (
+        "GlowTech", "Real offer", "1 Reel", "₹30,000", "25 Nov")
+    assert (deal["step"], deal["action"], deal["your_call"], deal["passed"]) == ("negotiate", "Negotiate", True, 4)
+    assert deal["trust_text"] == "No warning signs found (sender not verified)"
+    assert deal["why"] == "₹10,000 (25%) below your rate"
+    kinds = [item["kind"] for item in deal["findings"]]
+    assert kinds == sorted(kinds, key=KINDS.index)
+    assert len({item["id"] for item in deal["findings"]}) == len(kinds)
+    assert finding(deal, "Pay: ₹30,000")["kind"] == "fact"
+    email = deal["emails"][0]
+    assert (email["from"], email["date"], joined(email["body"]), joined(email["subject"])) == (
+        "a@glowtech.example", "1 Nov", body, "Collab")
+    assert marked(email["body"], finding(deal, "₹10,000")["id"]) == "30000"
+
+
+def test_overlap_lists_both_findings():
+    body = body_for("GlowTech", 40000, "please reply right now today")
+    facts = make_facts(offer("GlowTech"), suspicions=[
+        Suspicion(kind="pressure", quote="reply right now"),
+        Suspicion(kind="sensitive_info_request", quote="right now today")])
+    deal = one(facts, body)
+    parts = deal["emails"][0]["body"]
+    pressure, private = finding(deal, "Pushes")["id"], finding(deal, "Asks for private")["id"]
+    assert marked(parts, pressure) == "reply right now"
+    assert marked(parts, private) == "right now today"
+    assert [p["text"] for p in parts if {pressure, private} <= set(p["findings"])] == ["right now"]
+    assert joined(parts) == body
+
+
+def test_quote_with_other_case_spacing_and_dashes():
+    body = body_for("GlowTech", 40000, "Reply  “TODAY” –\nor lose it")
+    deal = warned('reply "today" - or', body=body)
+    item = finding(deal, "Pushes")
+    assert item["quoted"] and marked(deal["emails"][0]["body"], item["id"]) == "Reply  “TODAY” –\nor"
+
+
+def test_quote_in_subject():
+    deal = warned("last chance", body=body_for("GlowTech", 40000), subject="LAST  chance!")
+    item = finding(deal, "Pushes")
+    assert item["quoted"] and marked(deal["emails"][0]["subject"], item["id"]) == "LAST  chance"
+
+
+def test_quote_not_found():
+    facts = make_facts(make_deal(brand=stated("GlowTech")), suspicions=[Suspicion(kind="pressure", quote="hurry")])
+    deal = one(facts, "GlowTech says hello")
+    item = finding(deal, "May be a warning sign")
+    assert not item["quoted"] and marked(deal["emails"][0]["body"], item["id"]) == ""
+
+
+def test_own_email_is_masked_everywhere():
+    body = body_for("GlowTech", 40000, f"we wrote to {PROFILE.email.upper()} today")
+    deal = one(make_facts(offer("GlowTech")), body, subject=f"For {PROFILE.email}")
+    assert PROFILE.email not in json.dumps(deal).lower()
+    assert "we wrote to [OWN_EMAIL] today" in joined(deal["emails"][0]["body"])
+    assert joined(deal["emails"][0]["subject"]) == "For [OWN_EMAIL]"
+
+
+def test_hostile_text_stays_plain_text():
+    name = "<script>alert(1)</script>\u202e"
+    body = body_for(name, 40000) + "\r\n\u200b<b>hi</b>\x1b"
+    deal = one(make_facts(offer(name)), body, sender="a@evil.example")
+    assert deal["title"] == "‹script›alert(1)‹/script›"
+    assert joined(deal["emails"][0]["body"]) == body_for("<script>alert(1)</script>", 40000) + "\n<b>hi</b>"
+    assert "\u202e" not in json.dumps(deal, ensure_ascii=False)
+
+
+def test_missing_brand_uses_the_subject():
+    facts = make_facts(make_deal(deliverables=work(instagram_reel=1), fee=fee(40000), payment_type="cash"))
+    assert one(facts, body_for(40000), subject="Collab?")["title"] == '"Collab?"'
+
+
+def test_unread_email():
+    deal = one(ModelError("e1", "timeout"), "hello")
+    assert deal["unread"] and deal["passed"] is None and deal["draft"] is None
+    assert (deal["work"], deal["pay"]) == (None, None)
+    assert deal["why"] == "I couldn't read this email. Please open it yourself"
+
+
+def test_scam_has_no_terms_or_draft():
+    facts = make_facts(make_deal(brand=stated("GlowTech")),
+                       suspicions=[Suspicion(kind="credential_request", quote="send your OTP")])
+    deal = one(facts, "GlowTech send your OTP")
+    assert (deal["passed"], deal["pay"], deal["draft"], deal["trust"]) == (None, None, None, "dont_reply")
+    assert deal["findings"][0]["kind"] == "problem" and deal["category"] == "Likely scam"
+
+
+def test_decline_has_no_unknown_findings():
+    facts = make_facts(offer("GlowTech", usage_rights=make_deal().usage_rights,
+                             usage_months=None, rule_hits=[{"index": 0, "quote": "fantasy app"}]))
+    deal = one(facts, body_for("GlowTech", 40000, "fantasy app"))
+    assert deal["step"] == "decline"
+    assert not [item for item in deal["findings"] if item["kind"] == "unknown"]
+
+
+def test_emails_newest_first():
+    data = export((make_facts(offer("GlowTech")), body_for("GlowTech", 40000), "a@glowtech.example", "One"),
+                  (make_facts(make_deal(brand=stated("GlowTech"))), "Any news, GlowTech?", "a@glowtech.example", "Two"))
+    assert [e["id"] for e in data["deals"][0]["emails"]] == ["e2", "e1"]
+
+
+def saved_export():
+    inbox = load_inbox("data/inbox.json")
+    return page_json(run(inbox, PROFILE, ReplayClient(MODEL, "saved"), None, "saved"), PROFILE, inbox)
+
+
+def test_committed_page_data_is_fresh():
+    assert Path("web/src/inbox.json").read_text(encoding="utf-8") == saved_export()
+
+
+def test_web_command_needs_no_key(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("OWN_PHONE", "")
+    target = tmp_path / "page" / "inbox.json"
+    assert cli.main(["web", "--web-out", str(target)]) == 0
+    assert target.read_text(encoding="utf-8") == saved_export()
+
+
+def test_unreadable_date_does_not_break_the_export():
+    deal = one(make_facts(offer("GlowTech", post_on=stated("soon", "soon"))), body_for("GlowTech", 40000, "soon"))
+    assert not [item for item in deal["findings"] if item["text"].startswith("Post")]

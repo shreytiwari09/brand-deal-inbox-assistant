@@ -1,4 +1,4 @@
-"""Commands: demo (no key needed), live, and evaluate."""
+"""Commands: demo (no key needed), live, evaluate, and web (data for the page)."""
 
 import argparse
 import json
@@ -14,6 +14,7 @@ from dealdesk.llm import BACKUP_MODEL, MODEL, GeminiClient, MissingResponse, Rep
 from dealdesk.loading import load_inbox, load_profile
 from dealdesk.pipeline import Result, run
 from dealdesk.report import drafts_md, results_json, summary_md
+from dealdesk.web import page_json
 
 
 def make_sdk() -> Any:
@@ -29,7 +30,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dealdesk", description="Turn brand emails into clear, checked deals.")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in (("demo", "use saved Gemini responses; no key needed"), ("live", "call Gemini; needs a key in .env"),
-                       ("evaluate", "score saved responses against hand-written answers")):
+                       ("evaluate", "score saved responses against hand-written answers"),
+                       ("web", "write the web page's data from saved responses")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--inbox", default="data/inbox.json")
         command.add_argument("--profile", default="data/creator_profile.json")
@@ -37,6 +39,8 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--out", default="output")
         if name == "evaluate":
             command.add_argument("--labels", default="eval/expected.json")
+        if name == "web":
+            command.add_argument("--web-out", default="web/src/inbox.json")
     return parser
 
 
@@ -90,7 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         client, mode = ReplayClient(MODEL, args.saved), "saved"
 
     try:
-        result = run(inbox, profile, client, os.environ.get("OWN_PHONE") or None, mode)
+        own_phone = os.environ.get("OWN_PHONE") or None
+        result = run(inbox, profile, client, own_phone, mode)
     except MissingResponse as error:
         print(f"There is no saved response for {error.label}. The inbox or the prompt has changed since the "
               "responses were saved. Run `dealdesk live` with a Gemini key to create new ones.", file=sys.stderr)
@@ -103,6 +108,13 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.out).mkdir(parents=True, exist_ok=True)
         (Path(args.out) / "evaluation.md").write_text(report, encoding="utf-8")
         print(report)
+        return 0
+
+    if args.command == "web":
+        target = Path(args.web_out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(page_json(result, profile, inbox, own_phone), encoding="utf-8")
+        print(f"Saved {args.web_out}")
         return 0
 
     summary = summary_md(result, profile)

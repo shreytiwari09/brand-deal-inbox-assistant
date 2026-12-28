@@ -89,7 +89,7 @@ def _check_exclusivity(terms: Terms, profile: Profile) -> tuple[str, str]:
     if clashes:
         partner = max(clashes, key=lambda p: p.until)
         posted = _date(terms, "post_on")
-        until = f"{partner.until:%d %b %Y}"
+        until = f"{partner.until.day} {partner.until:%b %Y}"
         if posted is None:
             return "not_stated", f"Competes with {partner.brand}. Only possible after {until}, and no posting date is given"
         # A window counts from its first day, so part of it can't fall inside the deal.
@@ -284,8 +284,9 @@ def flags(deal: Deal, checks: list[Check], profile: Profile, category: Category)
             found.append(Flag(code=code, reason=check.reason, quote=proof))
     passed = passed_deadline(deal.terms, profile)
     if passed:
+        day = date.fromisoformat(passed.value)
         found.append(Flag(code="deadline_impossible", quote=passed.quote,
-                          reason=f"A deadline has already passed ({date.fromisoformat(passed.value):%d %b})"))
+                          reason=f"A deadline has already passed ({day.day} {day:%b})"))
     missing = missing_details(deal.terms)
     if missing:
         found.append(Flag(code="missing_details", reason=f"Unclear or missing: {', '.join(missing)}"))
