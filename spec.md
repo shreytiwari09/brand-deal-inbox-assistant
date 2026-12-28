@@ -173,3 +173,4 @@ Found by testing on invented emails and by a code review, before the real run.
 - **Failed calls:** temporary failures are retried for about a minute. If the main model still fails, `gemini-3.1-flash-lite` is used instead. The model behind each answer is saved with it.
 - **Clearer summary:** each card shows the sender's real address, any change in pay, the rupee value of dollar pay, and a note if the email mentions an attachment. The line at the top counts suspected scams as well as clear ones.
 - **Agency changing a deal:** if an agency on a different domain changes the pay, work, dates or usage terms set by the brand's own emails, the deal is "check first" (`agency_changed_terms`, shown but not scored).
+- **Instructions aimed at an AI:** a few clear patterns in the subject and body back up Gemini. If it reports none and one matches, the same warning is added, quoting the sentence.

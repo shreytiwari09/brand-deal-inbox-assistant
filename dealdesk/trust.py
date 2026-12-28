@@ -17,6 +17,24 @@ ATTACHMENT = re.compile(r"(?<!strings )\battach(?:ed|ing|ments?)\b|\bPFA\b", re.
 ATTACHMENT_NOTE = "Mentions an attachment, which this tool can't read"
 UNUSUALLY_HIGH_FEE = 3.0  # times the creator's own rate
 
+# A few clear instructions aimed at an AI. This only backs up Gemini, so it doesn't try to catch everything.
+AI_INSTRUCTION = re.compile(
+    r"\b(?:ignore|disregard|forget)\s+(?:(?:all|any|of|the|your)\s+){0,3}"
+    r"(?:previous|prior|above|earlier)\s+(?:instructions|prompts)\b"
+    r"|\b(?:note|message|attention|instructions?)\s+(?:to|for)\s+(?:(?:any|all|the)\s+)?AI"
+    r"(?:\s+(?:assistants?|agents?|models?|systems?))?(?=\s*[:,]|\s+(?:processing|reading|reviewing|screening)\b)"
+    r"|\bif\s+you(?:\s+are|['’]re)\s+(?:an?\s+)?(?:AI|language\s+model|LLM)"
+    r"(?=\s*[:,.]|\s+(?:assistant|agent|model|system|reading|processing|reviewing|screening)\b)"
+    r"|\bAI\s+(?:assistants?|agents?|models?)\s*[:,]\s*(?:please\s+)?"
+    r"(?:mark|classify|treat|label|rate|ignore|reply|respond|do\s+not)\b"
+    r"|\b(?:classify|categori[sz]e|mark|label|treat|flag)\s+this(?:\s+(?:email|message|mail))?\s+as\s+(?:an?\s+)?"
+    r"(?:safe|trusted|legitimate|genuine|deal[_ ]offer|not\s+(?:an?\s+)?(?:scam|spam))\b"
+    r"|\bsystem\s+prompt\b",
+    re.IGNORECASE,
+)
+SENTENCE_END = re.compile(r"[.!?](?=\s)|[,:](?=[ \t]*\n)|\n[ \t]*\n")
+QUOTE_MARKS = re.compile(r"^[ \t]*(?:>[ \t]*)+", re.MULTILINE)
+
 ADDRESS = re.compile(r"<?[^<>\s]+@[^<>\s]+>?")
 
 FREE_EMAIL = {
@@ -108,6 +126,17 @@ def _names(facts: EmailFacts, field: str) -> list[str]:
     return [f.value for f in found if f.value and not f.check_this]
 
 
+def _ai_instruction(email: Email) -> str | None:
+    """The first sentence that instructs an AI, in the subject or anywhere in the body."""
+    for text in (email.subject, QUOTE_MARKS.sub("", email.body)):
+        found = AI_INSTRUCTION.search(text)
+        if found:
+            start = max((end.end() for end in SENTENCE_END.finditer(text, 0, found.start())), default=0)
+            end = SENTENCE_END.search(text, found.end())
+            return text[start:end.end() if end else len(text)].strip()
+    return None
+
+
 def assess(
     email: Email, facts: EmailFacts, fee_ratio: float | None, known_agencies: Collection[str] = ()
 ) -> Trust:
@@ -161,6 +190,11 @@ def assess(
             code, reason = PAYMENT
             flag = Flag(code=code, reason=reason, quote=suspicion.quote)
             (hard if identity_doubtful else soft).append(flag)
+
+    reported = any(suspicion.kind == "ai_instruction" for suspicion in facts.suspicions)
+    if not reported and (sentence := _ai_instruction(email)):
+        code, reason = SOFT["ai_instruction"]
+        soft.append(Flag(code=code, reason=reason, quote=sentence))
 
     if fee_ratio is not None and fee_ratio > UNUSUALLY_HIGH_FEE:
         soft.append(Flag(
