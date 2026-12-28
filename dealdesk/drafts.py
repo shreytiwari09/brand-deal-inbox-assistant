@@ -12,8 +12,8 @@ from pydantic import BaseModel
 
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.models import Category, Check, Deal, NextStep, Profile, Term
-from dealdesk.rules import inr, missing_details, passed_deadline, rate_for
-from dealdesk.trust import AGENCY_NOTE
+from dealdesk.rules import inr, missing_details, passed_deadline, rate_for, value_inr
+from dealdesk.trust import AGENCY_NOTE, ATTACHMENT_NOTE
 from dealdesk.verify import parse_amounts
 
 MAX_WORDS = 120
@@ -64,12 +64,25 @@ def _text(terms: dict[str, Term], name: str, limit: int = 60) -> str | None:
     return value if re.fullmatch(r"[\w\s&'.+-]+", value) else None
 
 
+def _rate_above_pay(terms: dict[str, Term], profile: Profile) -> int | None:
+    """Her rate, only if the cash pay is stated and below it."""
+    payment = terms.get("payment_type")
+    value, rate = value_inr(terms, profile), rate_for(terms, profile)
+    gifting = payment and payment.value == "gifting"
+    return rate if not gifting and value and rate and value < rate else None
+
+
+def _ask_rate(rate: int) -> str:
+    return f"My usual rate for this work is {inr(rate)}. Could you match that?"
+
+
 def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -> list[str]:
     """What the reply must say. These sentences also work as the fallback reply."""
     failed = {check.name for check in checks if check.result == "fail"}
     codes = {flag.code for flag in deal.trust.flags}
     # The longest question goes last, so the sentence stays easy to read.
-    missing = sorted((QUESTIONS[item] for item in missing_details(deal.terms)), key=lambda q: "paid ads" in q)
+    gaps = missing_details(deal.terms)
+    missing = sorted((QUESTIONS[item] for item in gaps), key=lambda q: "paid ads" in q)
     rate = rate_for(deal.terms, profile)
 
     if step == "accept":
@@ -91,7 +104,7 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
         if payment and payment.value == "gifting":
             points.append("I'd need this to be a paid collaboration.")
         if "pay" in failed and rate:
-            points.append(f"My usual rate for this work is {inr(rate)}. Could you match that?")
+            points.append(_ask_rate(rate))
         if "usage" in failed:
             points.append("The content use you're asking for is longer than I normally include, "
                           "so I'd need to price it separately or shorten it.")
@@ -99,6 +112,8 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
             points.append("The date you mentioned has already passed. What is the new one?")
         if len(points) == 1:
             points.append("I'd like to talk through the fee and dates before deciding.")
+    if ATTACHMENT_NOTE in deal.trust.notes and {"what they want you to make", "the pay"} & set(gaps):
+        points.append("Could you put the main details from the brief in the email itself?")
     if missing:
         points.append(f"Could you tell me {_join(missing)}?")
     if AGENCY_NOTE in deal.trust.notes:
@@ -107,6 +122,8 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
         points.append("Could you also confirm this from your official company email address?")
     if len(points) == 1:
         points.append("Could you send the full terms in writing so I can review them?")
+    if step == "ask_for_details" and (low := _rate_above_pay(deal.terms, profile)):
+        points.append(_ask_rate(low))
     return points
 
 
@@ -141,6 +158,8 @@ def draft_problems(text: str, terms: dict[str, Term], step: NextStep, profile: P
         allowed.add(fee.value.amount)
     if step == "negotiate" and (rate := rate_for(terms, profile)):
         allowed.add(rate)
+    if step == "ask_for_details" and (low := _rate_above_pay(terms, profile)):
+        allowed.add(low)
     for money in MONEY.findall(PHONE.sub(" ", text)):
         if not YEAR.fullmatch(money) and not set(parse_amounts(money)) <= allowed:
             problems.append(f"states an amount that isn't part of the deal ({money.strip()})")

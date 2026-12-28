@@ -21,6 +21,7 @@ MATERIAL_TERMS = {"fee", "deliverables", "reply_by", "deliver_by", "post_on", "u
 # Pay comes first, so it is the term quoted.
 AGENCY_TERMS = ("fee", "payment_type", "deliverables", "reply_by", "deliver_by", "post_on", "usage_rights")
 AGENCY_CHANGED = "An unconfirmed agency changed the terms. Check with the brand first"
+PRIVATE_NOTE = "Check with the brand before you send any private details"
 LEVELS = ["dont_reply", "check_first", "no_warning"]  # lowest trust first
 
 MATCH_SYSTEM = """You decide whether a new message is about one of the listed deals.
@@ -342,4 +343,8 @@ def group(read: list[ReadEmail], client: ModelClient) -> list[Deal]:
             offers = [DealFacts() if may_be_followup else None]
         for facts in offers:
             grouper.add(item, facts)
+    for deal in grouper.deals:
+        asks_private = any(flag.code == "sensitive_info_request" for flag in deal.trust.flags)
+        if asks_private and AGENCY_NOTE in deal.trust.notes:
+            deal.trust = deal.trust.model_copy(update={"notes": [*deal.trust.notes, PRIVATE_NOTE]})
     return grouper.deals

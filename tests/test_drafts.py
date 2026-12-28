@@ -7,6 +7,7 @@ from dealdesk.llm import MissingResponse, ModelError
 from dealdesk.loading import load_profile
 from dealdesk.models import Deal, Flag, RuleHit, Term, Trust, Usage
 from dealdesk.rules import match_checks, next_step
+from dealdesk.trust import ATTACHMENT_NOTE
 from tests.helpers import FakeClient, fee, stated
 from tests.test_rules import terms, work
 
@@ -131,3 +132,43 @@ def test_templates_are_safe_and_specific(category, trust, changes, expected):
     t = terms(contact="Asha Rao", **changes)
     checks = match_checks(t, PROFILE)
     assert draft_problems(body, t, next_step(category, trust, checks, t, PROFILE)[0], PROFILE) == []
+
+
+def fallback(trust=Trust(), **changes):
+    return write(FakeClient(ModelError("d", "timeout")), "deal_offer", trust, **changes)
+
+
+ASK_RATE = "My usual rate for this work is ₹40,000. Could you match that?"
+
+
+def test_asking_for_details_also_raises_low_pay():
+    draft = fallback(FREE_MAIL, fee=fee(20000), post_on=None)
+    assert draft.index("posting date") < draft.index("official company email") < draft.index(ASK_RATE)
+
+
+def test_low_pay_with_nothing_missing_still_asks_for_confirmation_first():
+    draft = fallback(FREE_MAIL, fee=fee(20000))
+    assert draft.index("official company email") < draft.index(ASK_RATE)
+
+
+def test_stating_rate_allowed_when_asking_about_low_pay():
+    text = "My usual rate is ₹40,000 for this."
+    assert draft_problems(text, terms(fee=fee(20000)), "ask_for_details", PROFILE) == []
+    assert draft_problems(text, terms(fee=None), "ask_for_details", PROFILE)
+    assert draft_problems(text, terms(fee=fee(50000)), "ask_for_details", PROFILE)
+    gift = terms(fee=fee(20000), payment_type="gifting")
+    assert draft_problems(text, gift, "ask_for_details", PROFILE)
+
+
+ATTACHED = Trust(notes=[ATTACHMENT_NOTE])
+IN_THE_EMAIL = "Could you put the main details from the brief in the email itself?"
+
+
+@pytest.mark.parametrize("changes", [{"fee": None}, {"deliverables": None}])
+def test_attachment_with_work_or_pay_missing_asks_for_details_in_the_email(changes):
+    draft = fallback(ATTACHED, **changes)
+    assert draft.index(IN_THE_EMAIL) < draft.index("Could you tell me")
+
+
+def test_attachment_with_work_and_pay_known_adds_nothing():
+    assert IN_THE_EMAIL not in fallback(ATTACHED, post_on=None)

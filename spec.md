@@ -174,3 +174,5 @@ Found by testing on invented emails and by a code review, before the real run.
 - **Clearer summary:** each card shows the sender's real address, any change in pay, the rupee value of dollar pay, and a note if the email mentions an attachment. The line at the top counts suspected scams as well as clear ones.
 - **Agency changing a deal:** if an agency on a different domain changes the pay, work, dates or usage terms set by the brand's own emails, the deal is "check first" (`agency_changed_terms`, shown but not scored).
 - **Instructions aimed at an AI:** a few clear patterns in the subject and body back up Gemini. If it reports none and one matches, the same warning is added, quoting the sentence.
+- **Fuller drafts:** a request for details also raises pay below her rate. If a brief is only attached and the work or pay is missing, the draft asks for it in the email.
+- **Agency asking for private details:** the deal notes "Check with the brand before you send any private details".

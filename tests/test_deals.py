@@ -247,3 +247,20 @@ def test_agency_that_changes_nothing_of_the_brands_only_gets_the_note(emails):
     assert len(deal.email_ids) == 2
     assert (deal.trust.level, deal.trust.flags) == ("no_warning", [])
     assert deal.trust.notes == ["Agency link not confirmed"]
+
+
+PRIVATE_NOTE = "Check with the brand before you send any private details"
+
+
+def test_agency_asking_for_private_details_adds_a_note():
+    ask = read("2", offer(sender_org=stated("StarReach")), sender="b@starreach.example", day=11,
+               kinds=("sensitive_info_request",))
+    deal = group([read("1", offer()), ask], FakeClient())[0]
+    assert deal.trust.notes == ["Agency link not confirmed", PRIVATE_NOTE]
+
+
+@pytest.mark.parametrize("emails", [
+    [agency(id="1")], [read("1", offer(), kinds=("sensitive_info_request",))],
+])
+def test_no_private_details_note_without_both(emails):
+    assert PRIVATE_NOTE not in group(emails, FakeClient())[0].trust.notes
