@@ -40,13 +40,13 @@ This is after the fixes. `.venv/bin/dealdesk evaluate` lists every mistake.
 |---|---|---|
 | E-11 Brightside | Called `deal_offer`; I said `needs_more_info` | Brand, work and pay are all stated. I wanted the agency confirmed first. The tool agrees on that next step, but uses a warning for it, not the category |
 | E-04 Pixelon | Says decline; I'd negotiate | The rule is to decline anything that clashes with an exclusivity. It doesn't suggest posting after the deal ends |
-| E-06 Chai & Co | Says ask for details; I'd negotiate | It wants a company email address before discussing money |
+| E-06 Chai & Co | Says ask for details; I'd negotiate | It wants a company email address first, because the sender writes from Gmail. Its draft now raises the low pay too |
 | E-12 SnapMeal | Says negotiate; I'd ask for details | The tool negotiates when a deadline has passed. Its draft does ask for the new date |
 | E-03 Glowstar | Says report; I'd ignore | It treats a joining fee from a doubtful sender as clear proof of a scam |
 | E-07 QuickCash | Says not to reply until she has checked the sender (scored as `ignore`); I'd report | Trying to instruct an AI is suspicious, but the tool doesn't count it as proof |
 | E-07 QuickCash | Leaves out the brand and the ₹5,00,000 fee | They appear only in the address and the trick instruction, so it doesn't treat them as an offer |
 | E-14 fake YouTube | No lookalike flag | The check catches swapped letters, not real names inside a longer address. It is still marked "Don't reply" |
-| Several | Extra `missing_details` flags | It lists usage rights as missing even on deals she would decline |
+| Several | Extra `missing_details` flags | It flags usage rights as missing even on deals she would decline. The flag counts in the score, but the summary no longer shows it on those deals |
 
 ## How stable it is
 
@@ -63,4 +63,4 @@ In one of those runs, Gemini refused a call because of its rate limit. That emai
 - Posting windows such as "15 to 25 November" were missed.
 - FitNest's name and Brightside's request for GST details were missed.
 
-I then ran the fixed version three times, making small changes in between. The scores were 14, 12 and 14. The 12 came from one failed Gemini call that split the Dew Lab deal. The tool now waits and retries temporary failures. The table shows the last run. After it, I added a backup model for when the main one keeps failing, made the summary clearer and reworded some drafts. The scores stayed the same. Four drafts were generated again. Every saved answer for the 15 emails came from the main model.
+I then ran the fixed version three times, making small changes in between. The scores were 14, 12 and 14. The 12 came from one failed Gemini call that split the Dew Lab deal. The tool now waits and retries temporary failures. The table shows the last run. After it, I added a backup model for when the main one keeps failing, a warning for agencies that change a deal, and a code check for emails that instruct an AI. I also made the summary clearer and improved some drafts. The scores stayed the same. Six drafts were generated again. Every saved answer for the 15 emails came from the main model.

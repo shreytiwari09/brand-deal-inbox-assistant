@@ -119,7 +119,7 @@ The "after fixes" column is less independent, because I fixed the tool using its
 **What it gets wrong**
 - **Next steps are the weakest part.** After the fixes, all five misses are places where the tool's rule differs from my own judgment. For example, it declines Pixelon, but I'd ask to post after the exclusivity ends.
 - **It misses some details,** mostly in scam emails.
-- **It adds extra "missing details" flags,** even on deals she would decline.
+- **It adds extra "missing details" flags,** even on deals she would decline, though the summary hides them there.
 - **Results vary a little.** Repeating the first version five times gave 13 or 14 each time.
 
 15 emails is a small test: 13/15 means the true accuracy could be anywhere from about 62% to 96%. The main mistakes and their causes are in [eval/RESULTS.md](eval/RESULTS.md), and `.venv/bin/dealdesk evaluate` lists every one.
