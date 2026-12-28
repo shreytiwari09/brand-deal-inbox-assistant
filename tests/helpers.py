@@ -26,3 +26,19 @@ def make_facts(*deals, category="deal_offer", suspicions=(), reason="", reason_q
 
 def make_deal(**fields):
     return DealFacts(**fields)
+
+
+class FakeClient:
+    """Stands in for Gemini. Returns prepared answers in order."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.calls = []
+        self.usage = []
+
+    def ask(self, system, payload, schema, label):
+        self.calls.append((system, payload, label))
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
