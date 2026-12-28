@@ -160,3 +160,12 @@ Found by testing on invented emails and by a code review, before the real run.
 - **Similar brand names** (such as "Zed" and "Zed Lifestyle") are sent to Gemini to compare, not merged automatically.
 - **Extra flags:** `suspected_scam` and `fee_unusually_high` are shown to Riya but not scored.
 - **Draft replies** are saved in a separate file, `drafts.md`.
+
+## Changes made after the first real run
+
+- **Contact names:** "Hi Riya" is never read as the sender's name, so drafts no longer greet the brand as Riya.
+- **Trick emails without an offer:** if an email only tries to instruct an AI, it is marked as a suspected scam and shown under "Check before replying" with its warning. It used to count as spam, which hid the warning.
+- **Posting windows:** for "15 to 25 November", the last day is used as the date.
+- **Vague emails:** a message that names only the brand still gets a deal entry, so the brand isn't lost.
+- **Early requests for GST details, a home address or a personal phone number** now count as a warning sign.
+- **Agencies:** drafts ask for the brand to confirm that the agency is handling the campaign.

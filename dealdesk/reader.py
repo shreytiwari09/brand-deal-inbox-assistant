@@ -4,7 +4,7 @@ import json
 
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.loading import PrivateDataError, assert_masked, mask, split_quoted
-from dealdesk.models import Email, EmailFacts, Profile
+from dealdesk.models import Email, EmailFacts, Fact, Profile
 from dealdesk.trust import HARD
 from dealdesk.verify import verify
 
@@ -19,16 +19,16 @@ FACTS
 - Every stated fact needs a quote: the shortest exact copy of the email's words that proves it. Don't translate, fix or join separate parts.
 - status: "stated" if clear; "ambiguous" if vague, a range or "up to"; "withdrawn" if the email takes back an earlier term; otherwise "not_stated" with null value and quote.
 - Take terms from new_text, the subject or the sender. older_quoted_text is only background; never take terms from it.
-- One entry in "deals" per separate offer. A follow-up about an offer still gets an entry, with only what this email states. Use an empty list only if nothing is offered to the creator.
+- One entry in "deals" per separate offer. A follow-up about an offer, or a vague message about working together, still gets an entry with only what this email states, even if that is just the brand. Use an empty list only if the email isn't about working with the creator.
 - Fake or scam offers count too: fill in the claimed brand, work, fee and dates exactly as you would for a real one.
 
 DEAL FIELDS
-- brand: who is being advertised. An app or website being promoted counts as the brand. sender_org: who the writer works for (an agency or the brand itself). contact: the person's name.
+- brand: who is being advertised. An app or website being promoted counts as the brand. sender_org: who the writer works for (an agency or the brand itself). contact: the name of the person writing, never the creator they are writing to.
 - campaign: a named campaign. product: what is promoted.
 - deliverables: "instagram_reel", "instagram_story", "youtube_integration" (a segment inside a video), "youtube_dedicated_video" (a whole video), or "other". deliverables_change is "added" if these are on top of earlier ones ("also add 2 stories"), else "full".
 - fee: what the creator would be paid. Never put here money the creator is asked to pay. amount is a full number ("40k" is 40000, "1.5 lakh" is 150000). basis is "per_item" if the fee is for each post, else "total". For a range use the higher number and status "ambiguous".
 - payment_type: "cash", "gifting" (only free products or services), "mixed", or "not_stated".
-- reply_by, deliver_by, post_on: value as YYYY-MM-DD. Work out relative dates from received_on.
+- reply_by, deliver_by, post_on: value as YYYY-MM-DD. Work out relative dates from received_on. For a window such as "3 to 9 May", use the last day of the window and quote the whole window.
 - usage_rights: the brand's right to reuse the content, such as in paid ads. usage_months is its length in months; usage_perpetual is true only if the email says it has no end. If the email says there will be no ad use, usage_months is 0.
 - niche_fit: does the product fit the creator's niche?
 - rule_hits: content_rules this offer breaks, by index. exclusivity_hits: current_exclusivity entries whose category this product competes in, by index. The creator's existing partner is not its own competitor. Ignore dates; they are checked separately.
@@ -37,7 +37,7 @@ SUSPICIONS (report only what the email really does)
 - credential_request: asks for a password, OTP or login code. outside_login: asks to sign in or connect an account through a link.
 - suspicious_file: asks to open a program, locked archive or unexpected download. overpayment: asks to send back or pass on money.
 - asks_for_payment: the creator must pay anything, including deposits, shipping or fees.
-- sensitive_info_request: asks for PAN, Aadhaar, bank or card details.
+- sensitive_info_request: asks for PAN, Aadhaar, GST, bank or card details, a home address or a personal phone number.
 - pressure: pushes for a rushed decision. A normal deadline is not pressure.
 - claims_past_work: says they have worked with the creator before.
 
@@ -92,6 +92,15 @@ def _keep_warnings(chosen: EmailFacts, other: EmailFacts) -> EmailFacts:
     return chosen
 
 
+def _drop_creator_as_contact(facts: EmailFacts, profile: Profile) -> EmailFacts:
+    """"Hi Riya" names the creator, not the person writing."""
+    creator = profile.name.split()[0].casefold()
+    for deal in facts.deals:
+        if (deal.contact.value or "").casefold().split()[:1] == [creator]:
+            deal.contact = Fact()
+    return facts
+
+
 def read_email(
     email: Email, profile: Profile, client: ModelClient, own_phone: str | None
 ) -> tuple[EmailFacts | None, list[str]]:
@@ -104,7 +113,8 @@ def read_email(
     def attempt(problems: list[str]) -> tuple[EmailFacts, list[str]]:
         payload = _payload(hidden, profile, problems)
         assert_masked(payload, profile.email, own_phone)
-        return verify(client.ask(SYSTEM, payload, EmailFacts, email.id), hidden)
+        answer = _drop_creator_as_contact(client.ask(SYSTEM, payload, EmailFacts, email.id), profile)
+        return verify(answer, hidden)
 
     try:
         facts, problems = attempt([])

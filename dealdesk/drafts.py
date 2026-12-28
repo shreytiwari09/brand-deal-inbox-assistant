@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.models import Category, Check, Deal, NextStep, Profile, Term
 from dealdesk.rules import inr, missing_details, passed_deadline, rate_for
+from dealdesk.trust import AGENCY_NOTE
 from dealdesk.verify import parse_amounts
 
 MAX_WORDS = 120
@@ -98,6 +99,8 @@ def _points(deal: Deal, step: NextStep, checks: list[Check], profile: Profile) -
             points.append("I'd like to talk through the fee and dates before deciding.")
     if missing:
         points.append(f"Could you tell me {_join(missing)}?")
+    if AGENCY_NOTE in deal.trust.notes:
+        points.append("Could someone from the brand also confirm that you're handling this campaign?")
     if codes & {"free_email_sender", "domain_mismatch"}:
         points.append("Could you also confirm this from your official company email address?")
     if len(points) == 1:

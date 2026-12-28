@@ -229,7 +229,9 @@ def categorise(read: ReadEmail, terms: Terms, checks: list[Check]) -> Category:
         return "scam_or_phishing"
     core_missing = _core_missing(terms)
     if suggested == "spam" and core_missing:
-        return "spam"
+        # No real offer, but it tries to steer an AI: warn her instead of hiding it.
+        tricks_ai = any(flag.code == "ai_instruction" for flag in read.trust.flags)
+        return "scam_or_phishing" if tricks_ai else "spam"
     if "fail" in (_result(checks, "content_rules"), _result(checks, "exclusivity")):
         return "not_a_fit"
     return "needs_more_info" if core_missing else "deal_offer"
