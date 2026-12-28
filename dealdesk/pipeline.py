@@ -14,7 +14,7 @@ from dealdesk.models import (
 )
 from dealdesk.reader import read_email
 from dealdesk.rules import categorise, fee_ratio, flags, match_checks, next_step, value_inr
-from dealdesk.trust import assess
+from dealdesk.trust import AGENCY_NOTE, assess, registered_domain
 
 DUE_SOON = timedelta(days=3)
 WORKERS = 4
@@ -119,11 +119,17 @@ def run(
 ) -> Result:
     def read_one(email: Email) -> ReadEmail:
         facts, problems = read_email(email, profile, client, own_phone)
-        trust = assess(email, facts, fee_ratio(facts, profile)) if facts else None
-        return ReadEmail(email=email, facts=facts, trust=trust, problems=problems)
+        return ReadEmail(email=email, facts=facts, problems=problems)
 
     with ThreadPoolExecutor(WORKERS) as pool:
         read = list(pool.map(read_one, inbox))
+    # Oldest first, so an agency that introduced itself once stays explained.
+    agencies: set[str] = set()
+    for item in read:
+        if item.facts:
+            item.trust = assess(item.email, item.facts, fee_ratio(item.facts, profile), agencies)
+            if AGENCY_NOTE in item.trust.notes:
+                agencies.add(registered_domain(item.email.sender))
     by_id = {item.email.id: item for item in read}
 
     deals = group(read, client)

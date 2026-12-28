@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from dealdesk.llm import ModelClient, ModelError
 from dealdesk.models import Deal, DealFacts, Fact, Flag, ReadEmail, Term, Trust, Usage
-from dealdesk.trust import FREE_EMAIL, domain_label
+from dealdesk.trust import FREE_EMAIL, domain_label, registered_domain
 
 MAX_CANDIDATES = 5
 COMPANY_WORDS = {"india", "pvt", "private", "ltd", "limited", "inc", "llp", "llc", "official", "global"}
@@ -43,8 +43,9 @@ def _name(term: Term | Fact | None) -> str:
 def _sender(read: ReadEmail) -> str:
     """Who is writing: the company domain, or the full address for free email."""
     addresses = re.findall(r"[^\s<>\"]+@[^\s<>\"]+", read.email.sender)
-    label = domain_label(read.email.sender)
-    return addresses[-1].lower() if addresses and label in FREE_EMAIL else label
+    if addresses and domain_label(read.email.sender) in FREE_EMAIL:
+        return addresses[-1].lower()
+    return registered_domain(read.email.sender)
 
 
 def _is_doubtful(trust: Trust) -> bool:
@@ -168,13 +169,20 @@ class _Grouper:
         same_sender = [d for d in others if _sender(read) in self.senders[d.id]]
         match, unclear = self._by_rules(facts, others, same_sender)
 
+        def is_copy(deal: Deal) -> bool:
+            """Same name on another domain, such as brand.xyz after brand.com."""
+            return any(domain_label(f"@{known}") == domain_label(read.email.sender)
+                       for known in self.senders[deal.id])
+
         def may_join(deal: Deal) -> bool:
-            return deal in same_sender or not (_is_doubtful(trust) or _is_doubtful(deal.trust))
+            if deal in same_sender:
+                return True
+            return not (_is_doubtful(trust) or _is_doubtful(deal.trust) or is_copy(deal))
 
         if match and may_join(match):
             return match, [], None
         blocked = [match] if match else [d for d in unclear if not may_join(d)]
-        if blocked and _is_doubtful(trust):
+        if blocked and (_is_doubtful(trust) or is_copy(blocked[-1])):
             return None, [], blocked[-1].id
         if match:
             return None, [match.id], None

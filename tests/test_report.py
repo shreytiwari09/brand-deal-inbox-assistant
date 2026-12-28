@@ -156,3 +156,18 @@ def test_results_json_is_complete():
     assert deal["deal"]["terms"]["fee"]["value"]["amount"] == 40000
     assert (deal["category"], deal["next_step"]) == ("deal_offer", "accept")
     assert data["emails"][0]["category"] == "deal_offer"
+
+
+def test_counts_read_naturally():
+    text = summary_md(build(e1=good("GlowTech")), PROFILE)
+    assert "1 email read. 1 needs attention, 0 to check first, 0 quick replies." in text
+
+
+def test_agency_followup_is_not_flagged():
+    first = make_facts(offer("FitBite", sender_org=stated("StarReach")))
+    result = build(
+        e1=(first, body_for("FitBite", "StarReach", 40000), "k@starreach.example"),
+        e2=(make_facts(make_deal(brand=stated("FitBite"))), "Any update on FitBite?", "k@starreach.example"),
+    )
+    assert [d.deal.email_ids for d in result.deals] == [["e1", "e2"]]
+    assert result.deals[0].deal.trust.level == "no_warning"

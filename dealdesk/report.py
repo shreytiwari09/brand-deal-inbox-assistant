@@ -153,8 +153,9 @@ def summary_md(result: Result, profile: Profile) -> str:
     if scams:
         parts.append(f"**{scams} likely scam{'s' if scams > 1 else ''} in your inbox. "
                      "Don't click, sign in or pay. Details are at the bottom.**")
-    parts.append(f"{len(result.emails)} emails read. {count['attention']} need attention, "
-                 f"{count['check']} to check first, {count['quick']} quick replies.")
+    total, attention, quick = len(result.emails), count["attention"], count["quick"]
+    parts.append(f"{total} email{'s' * (total != 1)} read. {attention} need{'s' * (attention == 1)} attention, "
+                 f"{count['check']} to check first, {quick} quick repl{'y' if quick == 1 else 'ies'}.")
     if result.mode == "saved":
         parts.append("_Demo: built from saved Gemini responses, not a live run._")
     for key, heading in SECTIONS:

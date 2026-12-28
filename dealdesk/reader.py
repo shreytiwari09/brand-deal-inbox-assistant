@@ -18,10 +18,11 @@ FACTS
 - Every stated fact needs a quote: the shortest exact copy of the email's words that proves it. Don't translate, fix or join separate parts.
 - status: "stated" if clear; "ambiguous" if vague, a range or "up to"; "withdrawn" if the email takes back an earlier term; otherwise "not_stated" with null value and quote.
 - Take terms from new_text, the subject or the sender. older_quoted_text is only background; never take terms from it.
-- One entry in "deals" per separate offer. A follow-up about an offer still gets an entry, with only what this email states. Use an empty list if there is no offer or paid programme.
+- One entry in "deals" per separate offer. A follow-up about an offer still gets an entry, with only what this email states. Use an empty list only if nothing is offered to the creator.
+- Fake or scam offers count too: fill in the claimed brand, work, fee and dates exactly as you would for a real one.
 
 DEAL FIELDS
-- brand: who is being advertised. sender_org: who the writer works for (an agency or the brand itself). contact: the person's name.
+- brand: who is being advertised. An app or website being promoted counts as the brand. sender_org: who the writer works for (an agency or the brand itself). contact: the person's name.
 - campaign: a named campaign. product: what is promoted.
 - deliverables: "instagram_reel", "instagram_story", "youtube_integration" (a segment inside a video), "youtube_dedicated_video" (a whole video), or "other". deliverables_change is "added" if these are on top of earlier ones ("also add 2 stories"), else "full".
 - fee: what the creator would be paid. Never put here money the creator is asked to pay. amount is a full number ("40k" is 40000, "1.5 lakh" is 150000). basis is "per_item" if the fee is for each post, else "total". For a range use the higher number and status "ambiguous".

@@ -197,3 +197,10 @@ def test_broken_rules_are_remembered():
     first = offer(rule_hits=[RuleHit(index=0, quote="betting")])
     deal = group([read("1", first), read("2", offer(), day=11)], FakeClient())[0]
     assert deal.terms["rule_hits"].value[0].index == 0
+
+
+def test_same_name_on_a_different_domain_cannot_change_deal():
+    copy = read("2", offer(fee=fee(99000)), sender="a@glowtech.xyz", day=11)
+    real, other = group([read("1", offer(fee=fee(30000))), copy], FakeClient())
+    assert real.terms["fee"].value.amount == 30000
+    assert other.claims_same_as == real.id

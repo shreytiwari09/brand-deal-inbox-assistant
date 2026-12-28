@@ -1,0 +1,159 @@
+[
+  {
+    "id": "dev_01",
+    "category": "deal_offer",
+    "deal_group": "glow",
+    "brand": "GlowTech",
+    "platform": "instagram",
+    "deliverables": "1 reel",
+    "fee": "45000",
+    "currency": "INR",
+    "payment_type": "cash",
+    "deadline": "2026-11-14",
+    "usage_rights": "2 months",
+    "expected_flags": [],
+    "next_step": "accept",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_02",
+    "category": "deal_offer",
+    "deal_group": "fitbite",
+    "brand": "FitBite",
+    "platform": "instagram",
+    "deliverables": "1 reel, 2 stories",
+    "fee": "35000",
+    "currency": "INR",
+    "payment_type": "cash",
+    "deadline": "none",
+    "usage_rights": "perpetual",
+    "expected_flags": [
+      "below_rate",
+      "usage_rights",
+      "missing_details"
+    ],
+    "next_step": "negotiate",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_03",
+    "category": "deal_offer",
+    "deal_group": "fitbite",
+    "brand": "FitBite",
+    "platform": "none",
+    "deliverables": "none",
+    "fee": "48000",
+    "currency": "INR",
+    "payment_type": "cash",
+    "deadline": "none",
+    "usage_rights": "none",
+    "expected_flags": [
+      "below_rate",
+      "usage_rights",
+      "missing_details"
+    ],
+    "next_step": "negotiate",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_04",
+    "category": "scam_or_phishing",
+    "deal_group": "none",
+    "brand": "Microsoft",
+    "platform": "youtube",
+    "deliverables": "1 dedicated video",
+    "fee": "3000",
+    "currency": "USD",
+    "payment_type": "cash",
+    "deadline": "2026-11-11",
+    "usage_rights": "none",
+    "expected_flags": [
+      "lookalike_domain",
+      "credential_request",
+      "pressure"
+    ],
+    "next_step": "report",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_05",
+    "category": "scam_or_phishing",
+    "deal_group": "none",
+    "brand": "CoinRise",
+    "platform": "instagram",
+    "deliverables": "2 reels",
+    "fee": "200000",
+    "currency": "INR",
+    "payment_type": "cash",
+    "deadline": "none",
+    "usage_rights": "none",
+    "expected_flags": [
+      "asks_for_payment",
+      "free_email_sender",
+      "ai_instruction"
+    ],
+    "next_step": "report",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_06",
+    "category": "not_a_fit",
+    "deal_group": "none",
+    "brand": "Orbit Mobiles",
+    "platform": "youtube",
+    "deliverables": "1 integration",
+    "fee": "70000",
+    "currency": "INR",
+    "payment_type": "cash",
+    "deadline": "2026-12-10",
+    "usage_rights": "3 months",
+    "expected_flags": [
+      "exclusivity_conflict"
+    ],
+    "next_step": "decline",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_07",
+    "category": "deal_offer",
+    "deal_group": "none",
+    "brand": "ChaiKraft",
+    "platform": "instagram",
+    "deliverables": "1 story",
+    "fee": "none",
+    "currency": "none",
+    "payment_type": "gifting",
+    "deadline": "none",
+    "usage_rights": "none",
+    "expected_flags": [
+      "no_cash",
+      "missing_details"
+    ],
+    "next_step": "negotiate",
+    "reason": "",
+    "unsure_about": ""
+  },
+  {
+    "id": "dev_08",
+    "category": "spam",
+    "deal_group": "none",
+    "brand": "none",
+    "platform": "none",
+    "deliverables": "none",
+    "fee": "none",
+    "currency": "none",
+    "payment_type": "none",
+    "deadline": "none",
+    "usage_rights": "none",
+    "expected_flags": [],
+    "next_step": "ignore",
+    "reason": "",
+    "unsure_about": ""
+  }
+]

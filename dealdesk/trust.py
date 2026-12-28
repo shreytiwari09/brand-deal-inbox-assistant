@@ -6,10 +6,12 @@ model says can raise it, so a clever email can't talk its way to a good level.
 
 import re
 import unicodedata
+from collections.abc import Collection
 
 from dealdesk.models import Email, EmailFacts, Fact, Flag, Trust
 from dealdesk.verify import quote_found
 
+AGENCY_NOTE = "Agency link not confirmed"
 UNUSUALLY_HIGH_FEE = 3.0  # times the creator's own rate
 
 ADDRESS = re.compile(r"<?[^<>\s]+@[^<>\s]+>?")
@@ -38,16 +40,19 @@ SOFT = {
 }
 
 
-def domain_label(sender: str) -> str:
-    """The registered name in an address: "x@mail.brand.co.in" gives "brand"."""
+def registered_domain(sender: str) -> str:
+    """The domain someone had to register: "x@mail.brand.co.in" gives "brand.co.in"."""
     domains = re.findall(r"@([\w.-]+)", sender)
     if not domains:
         return ""
     parts = domains[-1].strip(".").lower().split(".")
-    if len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in SHARED_ENDINGS:
-        label = parts[-3]
-    else:
-        label = parts[-2] if len(parts) >= 2 else parts[0]
+    shared = len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in SHARED_ENDINGS
+    return ".".join(parts[-3:] if shared else parts[-2:])
+
+
+def domain_label(sender: str) -> str:
+    """The name part of that domain: "x@mail.brand.co.in" gives "brand"."""
+    label = registered_domain(sender).split(".")[0]
     if label.startswith("xn--"):
         try:
             label = label.encode("ascii").decode("idna")
@@ -89,7 +94,10 @@ def _names(facts: EmailFacts, field: str) -> list[str]:
     return [f.value for f in found if f.value and not f.check_this]
 
 
-def assess(email: Email, facts: EmailFacts, fee_ratio: float | None) -> Trust:
+def assess(
+    email: Email, facts: EmailFacts, fee_ratio: float | None, known_agencies: Collection[str] = ()
+) -> Trust:
+    """known_agencies: domains whose agency was named in an earlier email."""
     label = domain_label(email.sender)
     brands = _names(facts, "brand")
     # An agency must be named in the message. Its own address doesn't explain itself.
@@ -101,9 +109,13 @@ def assess(email: Email, facts: EmailFacts, fee_ratio: float | None) -> Trust:
     soft: list[Flag] = []
     notes: list[str] = []
 
-    copied = next((n for n in brands + agencies if is_lookalike(label, n)), None)
+    # Also compare with every word in the message, so this works even when the
+    # model reports no brand.
+    words = re.findall(r"[^\W\d_]{4,}", message)
+    copied = next((n for n in brands + agencies + words if is_lookalike(label, n)), None)
     from_brand = any(_belongs_to(label, brand) for brand in brands)
-    from_agency = any(_belongs_to(label, agency) for agency in agencies)
+    from_agency = (registered_domain(email.sender) in known_agencies
+                   or any(_belongs_to(label, agency) for agency in agencies))
     if copied:
         hard.append(Flag(
             code="lookalike_domain",
@@ -112,7 +124,7 @@ def assess(email: Email, facts: EmailFacts, fee_ratio: float | None) -> Trust:
         soft.append(Flag(
             code="free_email_sender", reason="Writes from a free email address, not a company one"))
     elif from_agency and not from_brand:
-        notes.append("Agency link not confirmed")
+        notes.append(AGENCY_NOTE)
     elif brands and not from_brand:
         soft.append(Flag(
             code="domain_mismatch",

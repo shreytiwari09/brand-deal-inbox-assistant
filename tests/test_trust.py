@@ -124,3 +124,27 @@ def test_model_scam_suspicion_lowers():
 
 def test_flags_keep_the_quote_as_proof():
     assert judge(kinds=["pressure"]).flags[0].quote == "pressure"
+
+
+@pytest.mark.parametrize("sender,subject,body", [
+    ("Microsoft <a@rnicrosoft.example>", "Hello", "Hi"),
+    ("a@rnicrosoft.example", "Microsoft Surface deal", "Hi"),
+    ("a@rnicrosoft.example", "Hello", "Join the Microsoft campaign"),
+])
+def test_lookalike_found_even_if_the_model_reports_no_brand(sender, subject, body):
+    trust = assess(make_email(body, sender=sender, subject=subject), make_facts(), None)
+    assert trust.level == "dont_reply"
+    assert "Microsoft" in trust.flags[0].reason
+
+
+def test_ordinary_words_do_not_look_like_a_copied_brand():
+    body = "We are a modern lighting company and would love to collaborate on our new lamp"
+    assert assess(make_email(body, sender="a@glowtech.example"), make_facts(), None).flags == []
+
+
+def test_agency_explained_in_an_earlier_email_stays_explained():
+    facts = make_facts(make_deal(brand=stated("FitBite")))
+    email = make_email("Any update on FitBite?", sender="k@starreach.example")
+    assert "domain_mismatch" in codes(assess(email, facts, None))
+    trust = assess(email, facts, None, known_agencies={"starreach.example"})
+    assert (trust.level, trust.notes) == ("no_warning", ["Agency link not confirmed"])
