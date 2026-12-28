@@ -58,6 +58,12 @@ export default function InboxEditor({ space, locked }: { space: Workspace; locke
               onClick={() => { setProblem(""); setForm(form ? null : blank(details.today)); }}>
               Add an email
             </button>
+            {emails.length > 0 && (
+              <button type="button" className="secondary"
+                onClick={() => { space.setEmails([]); setSaid("All the emails are removed."); }}>
+                Remove all emails
+              </button>
+            )}
             {!space.sampleInbox && (
               <button type="button" className="secondary"
                 onClick={() => { space.setEmails(SAMPLE_EMAILS); setSaid("The sample emails are back."); }}>

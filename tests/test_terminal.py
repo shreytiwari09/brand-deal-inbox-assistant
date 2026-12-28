@@ -115,3 +115,21 @@ def test_demo_in_a_terminal_has_headings_and_the_same_words(tmp_path):
     shown = screen.getvalue()
     assert "Needs attention (" in shown and "```" not in shown and "AuralBuds" in shown
     assert max(map(len, shown.splitlines())) <= 80
+
+
+def test_clearing_the_inbox_leaves_only_the_visitors_email(tmp_path):
+    mine = ["a", "Meera <meera@brand.example>", "Hello", "One reel please.", ".", ""]
+    app, shown, _ = session(tmp_path, ["", "e", "c", "y", *mine, "b", "q"])
+    assert [e["from"] for e in app.emails] == ["Meera <meera@brand.example>"]
+    assert "In the inbox (0)" in shown and "1-1 " not in shown
+
+
+def test_clearing_the_inbox_asks_first(tmp_path):
+    app, _, _ = session(tmp_path, ["", "e", "c", "n", "b", "q"])
+    assert app.pristine
+
+
+def test_one_email_is_not_called_emails(tmp_path):
+    mine = ["a", "Meera <meera@brand.example>", "Hello", "One reel please.", ".", ""]
+    _, shown, _ = session(tmp_path, ["", "e", "c", "y", *mine, "b", "", "b", "q"])
+    assert "Assessing 1 email live" in shown and "1 email read" in shown and "1 emails" not in shown

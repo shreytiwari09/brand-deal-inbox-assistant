@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
             print("No Gemini key found. Copy .env.example to .env and add your key, "
                   "or run `dealdesk demo`, which needs no key.", file=sys.stderr)
             return 1
-        print(f"Reading {len(inbox)} emails with Gemini. This can take a few minutes if your key has a "
+        print(f"Reading {len(inbox)} email{'s' * (len(inbox) != 1)} with Gemini. This can take a few minutes if your key has a "
               "low per-minute limit.", file=sys.stderr)
         client, mode = GeminiClient(MODEL, args.saved, make_sdk(), backup=BACKUP_MODEL), "live"
     else:

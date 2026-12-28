@@ -37,7 +37,7 @@ LOOK = {
     "attention": ("!", "bold color(160)", "Reply to these first."),
     "check": ("?", "bold color(130)", "Check the sender before you answer."),
     "quick": ("»", "color(31)", "A short answer closes these."),
-    "none": ("-", "dim", "Nothing here needs a reply."),
+    "none": ("-", "dim", "Don't reply to these. Report the likely scams."),
 }
 KINDS = {
     "problem": ("✗ Problem", "bold color(160)"), "warning": ("! Warning", "color(130)"),
@@ -209,6 +209,11 @@ def _hidden(prompt: str) -> str:
         return getpass.getpass(prompt)
 
 
+def span(count: int) -> str:
+    """The numbers to choose from: "1", or "1-15"."""
+    return "1" if count == 1 else f"1-{count}"
+
+
 class App:
     def __init__(self, inbox, profile, saved, out, make_sdk, console=None, ask=input, secret=_hidden):
         self.saved, self.folder, self.live = saved, Path(out) / "app", Path(out) / "live"
@@ -354,7 +359,7 @@ class App:
             for (key, (symbol, style, todo)), section, count in zip(LOOK.items(), self.data["sections"], counts):
                 self.say(f"{symbol} {count}  {section['title']}. {todo}", style, 2)
             scams = self.data["scam_emails"]
-            self.say(f"{self.data['emails_read']} emails read, as of {self.data['today']}. {scams} likely "
+            self.say(f"{self.data['emails_read']} email{'s' * (self.data['emails_read'] != 1)} read, as of {self.data['today']}. {scams} likely "
                      f"scam{'s' * (scams != 1)}{'. Do not click, sign in or pay.' if scams else '.'}", "bold", 2)
             self.say(self.source, "dim", 2)
         else:
@@ -406,7 +411,7 @@ class App:
 
         self.data = None
         if live:
-            self.title(f"Assessing {len(inbox)} emails live with Gemini")
+            self.title(f"Assessing {len(inbox)} email{'s' * (len(inbox) != 1)} live with Gemini")
             self.say("This can take a few minutes if your key has a low per-minute limit. Ctrl+C stops.", "dim")
         else:
             self.title("Replay of saved Gemini answers (not a live run)")
@@ -460,7 +465,7 @@ class App:
                                                     deal["due"] and f"next date {deal['due']}"]))
                     then = deal["action"] + (f". {deal['why']}" if deal["why"] else "")
                     self.rows([(f"{number:>2}", Text(safe(head), "bold").append("\n" + safe(then), "not bold"))], 2)
-            choice = self.choose([(f"1-{len(deals)}", "Open a deal"), ("b", "Back to the overview")], len(deals))
+            choice = self.choose([(span(len(deals)), "Open a deal"), ("b", "Back to the overview")], len(deals))
             if choice == "b":
                 return
             if choice.isdigit():
@@ -537,9 +542,11 @@ class App:
                 self.rows([(f"{number:>2}", line)], 2)
             if not newest:
                 self.say("No emails. Add one, or go back and reset to the samples.")
-            options = [(f"1-{len(newest)}", "Read an email, or remove it")] if newest else []
-            options += [("a", "Add your own email"), ("m", "Add a ready-made test email"),
-                        ("b", "Back to the overview")]
+            options = [(span(len(newest)), "Read an email, or remove it")] if newest else []
+            options += [("a", "Add your own email"), ("m", "Add a ready-made test email")]
+            if newest:
+                options.append(("c", "Remove all the emails, to test only your own"))
+            options.append(("b", "Back to the overview"))
             choice = self.choose(options, len(newest))
             if choice == "b":
                 return
@@ -547,6 +554,10 @@ class App:
                 self.add()
             elif choice == "m":
                 self.add_ready()
+            elif choice == "c":
+                if self.read("Remove all the emails? You can reset to the samples later. y or n: ").lower() == "y":
+                    self.emails = []
+                    self.changed()
             elif choice.isdigit():
                 self.email(newest[int(choice) - 1])
 

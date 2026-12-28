@@ -6,5 +6,5 @@ export const SECTION_LOOK: Record<Section, { icon: () => React.JSX.Element; todo
   attention: { icon: AttentionIcon, todo: "Reply to these first." },
   check: { icon: CheckFirstIcon, todo: "Check the sender before you answer." },
   quick: { icon: QuickIcon, todo: "A short answer closes these." },
-  none: { icon: RestIcon, todo: "Nothing here needs a reply." },
+  none: { icon: RestIcon, todo: "Don't reply to these. Report the likely scams." },
 };
