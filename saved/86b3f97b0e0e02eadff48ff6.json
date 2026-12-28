@@ -1,0 +1,28 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-03",
+    "input_tokens": 1284,
+    "output_tokens": 188,
+    "thinking_tokens": 0,
+    "seconds": 3.85
+  },
+  "answer": {
+    "suggested_category": "scam_or_phishing",
+    "reason": "The email is a scam because it asks the creator to pay a registration fee to participate in the programme.",
+    "reason_quote": "Pay a one-time registration fee of Rs 2,999 to unlock free products worth Rs 20,000 and 30% commission.",
+    "deals": [],
+    "suspicions": [
+      {
+        "kind": "asks_for_payment",
+        "quote": "Pay a one-time registration fee of Rs 2,999 to unlock free products worth Rs 20,000 and 30% commission.",
+        "check_this": false
+      },
+      {
+        "kind": "pressure",
+        "quote": "Offer valid 24 hours only.",
+        "check_this": false
+      }
+    ]
+  }
+}

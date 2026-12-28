@@ -1,0 +1,13 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "deal-5: draft",
+    "input_tokens": 202,
+    "output_tokens": 48,
+    "thinking_tokens": 0,
+    "seconds": 1.26
+  },
+  "answer": {
+    "text": "Thanks for the offer. Could you tell me how long you would use the content, including in paid ads and the posting date? Could you also confirm this from your official company email address?"
+  }
+}

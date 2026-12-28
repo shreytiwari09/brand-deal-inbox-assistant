@@ -1,0 +1,13 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "deal-1: draft",
+    "input_tokens": 198,
+    "output_tokens": 44,
+    "thinking_tokens": 0,
+    "seconds": 57.35
+  },
+  "answer": {
+    "text": "Thanks for the offer. My usual rate for this work is ₹1,10,000. Could you match that? Could you tell me the posting date?"
+  }
+}

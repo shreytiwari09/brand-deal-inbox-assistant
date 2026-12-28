@@ -1,0 +1,121 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "T-03",
+    "input_tokens": 1308,
+    "output_tokens": 761,
+    "thinking_tokens": 0,
+    "seconds": 59.86
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a paid partnership with a brand, deliverables, fee, and usage rights known.",
+    "reason_quote": "Marlowe would like 1 Instagram reel and 1 story for our new headphones by 2 December. We'll pay INR 55,000, with 2 months of paid-ad use.",
+    "deals": [
+      {
+        "brand": {
+          "value": "Marlowe",
+          "quote": "Marlowe",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "Marlowe",
+          "quote": "Marlowe",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Tara",
+          "quote": "Tara",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "headphones",
+          "quote": "headphones",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "Instagram",
+          "quote": "Instagram",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "1 Instagram reel",
+            "check_this": false
+          },
+          {
+            "format": "instagram_story",
+            "count": 1,
+            "quote": "1 story",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 55000.0,
+          "currency": "INR",
+          "basis": "total",
+          "quote": "INR 55,000",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": "2026-12-02",
+          "quote": "2 December",
+          "status": "stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": "2 months of paid-ad use",
+          "quote": "2 months of paid-ad use",
+          "status": "stated",
+          "check_this": false
+        },
+        "usage_months": 2.0,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "yes",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

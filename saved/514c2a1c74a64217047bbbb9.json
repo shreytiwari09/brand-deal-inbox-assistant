@@ -1,0 +1,115 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-12",
+    "input_tokens": 1257,
+    "output_tokens": 705,
+    "thinking_tokens": 0,
+    "seconds": 2.51
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email contains a clear offer to create an Instagram reel for SnapMeal with a specified budget and deliverables.",
+    "reason_quote": "Hi Riya, we need 1 Instagram reel for SnapMeal's Diwali offer. Budget Rs 45,000.",
+    "deals": [
+      {
+        "brand": {
+          "value": "SnapMeal",
+          "quote": "SnapMeal",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": "Diwali offer",
+          "quote": "Diwali offer",
+          "status": "stated",
+          "check_this": false
+        },
+        "product": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "Instagram",
+          "quote": "Instagram",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "1 Instagram reel",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 45000.0,
+          "currency": "INR",
+          "basis": "total",
+          "quote": "Rs 45,000",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": "2026-11-01",
+          "quote": "1 November",
+          "status": "stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "unclear",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

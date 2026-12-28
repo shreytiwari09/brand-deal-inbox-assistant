@@ -1,0 +1,108 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-02",
+    "input_tokens": 1275,
+    "output_tokens": 670,
+    "thinking_tokens": 0,
+    "seconds": 2.2
+  },
+  "answer": {
+    "suggested_category": "needs_more_info",
+    "reason": "The email follows up on a previous offer with a revised budget but does not mention the deliverables, product, or brand.",
+    "reason_quote": "following up on our offer. Our budget was revised internally, so we can now do INR 1,00,000 for the same deliverables.",
+    "deals": [
+      {
+        "brand": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "Dew Lab",
+          "quote": "Dew Lab",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Kavya",
+          "quote": "Kavya",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliverables": [],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 100000.0,
+          "currency": "INR",
+          "basis": "total",
+          "quote": "INR 1,00,000",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "unclear",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

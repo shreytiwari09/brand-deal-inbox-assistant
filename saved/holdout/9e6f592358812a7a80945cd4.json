@@ -1,0 +1,115 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "T-05",
+    "input_tokens": 1269,
+    "output_tokens": 729,
+    "thinking_tokens": 0,
+    "seconds": 2.41
+  },
+  "answer": {
+    "suggested_category": "needs_more_info",
+    "reason": "The email states that the previous budget is no longer approved and no new fee amount has been set yet.",
+    "reason_quote": "sorry, the INR 45,000 budget is no longer approved, so please ignore that figure. We still want the reel, but we don't have a new amount yet.",
+    "deals": [
+      {
+        "brand": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Neel",
+          "quote": "Neel",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "We still want the reel",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": null,
+          "currency": null,
+          "basis": "total",
+          "quote": "sorry, the INR 45,000 budget is no longer approved, so please ignore that figure. We still want the reel, but we don't have a new amount yet.",
+          "status": "withdrawn",
+          "check_this": false
+        },
+        "payment_type": "not_stated",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "unclear",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-11",
+    "input_tokens": 1300,
+    "output_tokens": 754,
+    "thinking_tokens": 0,
+    "seconds": 2.42
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a clear paid sponsorship deal with specific deliverables, brand, and fee details.",
+    "reason_quote": "I'm coordinating the SPF serum campaign: 2 reels + 3 stories, 15-25 November, INR 1,00,000, 3 months paid usage.",
+    "deals": [
+      {
+        "brand": {
+          "value": "Dew Lab",
+          "quote": "Dew Lab",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "Brightside Agency",
+          "quote": "Brightside Agency",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Arjun",
+          "quote": "Arjun",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": "SPF serum campaign",
+          "quote": "SPF serum campaign",
+          "status": "stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "SPF serum",
+          "quote": "SPF serum",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 2,
+            "quote": "2 reels",
+            "check_this": false
+          },
+          {
+            "format": "instagram_story",
+            "count": 3,
+            "quote": "3 stories",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 100000.0,
+          "currency": "INR",
+          "basis": "total",
+          "quote": "INR 1,00,000",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": "3 months paid usage",
+          "quote": "3 months paid usage",
+          "status": "stated",
+          "check_this": false
+        },
+        "usage_months": 3.0,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "unclear",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

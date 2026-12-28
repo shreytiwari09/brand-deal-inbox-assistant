@@ -1,0 +1,121 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-09",
+    "input_tokens": 1270,
+    "output_tokens": 729,
+    "thinking_tokens": 0,
+    "seconds": 2.67
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a free cold brew kit in exchange for an Instagram reel and two stories.",
+    "reason_quote": "BrewBox would love to send you our new cold brew kit (worth Rs 3,500). In return we'd ask for 1 Instagram reel and 2 stories tagging us within 2 weeks of delivery.",
+    "deals": [
+      {
+        "brand": {
+          "value": "BrewBox",
+          "quote": "BrewBox",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "BrewBox",
+          "quote": "BrewBox",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "cold brew kit",
+          "quote": "cold brew kit",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "Instagram",
+          "quote": "Instagram reel",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "1 Instagram reel",
+            "check_this": false
+          },
+          {
+            "format": "instagram_story",
+            "count": 2,
+            "quote": "2 stories",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": null,
+          "currency": null,
+          "basis": "total",
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_type": "gifting",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "unclear",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

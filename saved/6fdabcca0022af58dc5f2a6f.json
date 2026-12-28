@@ -1,0 +1,13 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "deal-3: draft",
+    "input_tokens": 181,
+    "output_tokens": 28,
+    "thinking_tokens": 0,
+    "seconds": 57.62
+  },
+  "answer": {
+    "text": "Thanks for thinking of me. I can't take this on because of an existing commitment."
+  }
+}

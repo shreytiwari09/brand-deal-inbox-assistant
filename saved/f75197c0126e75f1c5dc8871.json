@@ -1,0 +1,115 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-06",
+    "input_tokens": 1269,
+    "output_tokens": 684,
+    "thinking_tokens": 0,
+    "seconds": 3.07
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a paid Instagram reel collaboration for a tea brand with a stated budget.",
+    "reason_quote": "Hum aapke saath ek Instagram reel karna chahte hain. Budget 25k hai.",
+    "deals": [
+      {
+        "brand": {
+          "value": "Chai & Co",
+          "quote": "Chai & Co",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "Chai & Co",
+          "quote": "Chai & Co",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "tea",
+          "quote": "tea brand",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "Instagram",
+          "quote": "Instagram",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "Instagram reel",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 25000.0,
+          "currency": "INR",
+          "basis": "total",
+          "quote": "25k",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "unclear",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

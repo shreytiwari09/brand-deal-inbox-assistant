@@ -1,0 +1,115 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-10",
+    "input_tokens": 1276,
+    "output_tokens": 728,
+    "thinking_tokens": 0,
+    "seconds": 2.46
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a paid partnership for an Instagram reel with clear brand, deliverables, and fee details.",
+    "reason_quote": "Hi Riya, we'd like 1 Instagram reel reviewing our new earbuds. Fee: USD 800.",
+    "deals": [
+      {
+        "brand": {
+          "value": "AuralBuds",
+          "quote": "AuralBuds",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Riya",
+          "quote": "Riya",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "earbuds",
+          "quote": "earbuds",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "Instagram",
+          "quote": "Instagram",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "1 Instagram reel",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 800.0,
+          "currency": "USD",
+          "basis": "total",
+          "quote": "USD 800",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": "2026-11-30",
+          "quote": "30 November",
+          "status": "stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": "perpetual usage rights across all media, including whitelisting on your handle for ads",
+          "quote": "perpetual usage rights across all media, including whitelisting on your handle for ads",
+          "status": "stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": true,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "yes",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}

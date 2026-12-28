@@ -1,0 +1,13 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "deal-4: draft",
+    "input_tokens": 189,
+    "output_tokens": 35,
+    "thinking_tokens": 0,
+    "seconds": 57.7
+  },
+  "answer": {
+    "text": "Thanks for thinking of me. This isn't the kind of content I make, so I'll pass on this one."
+  }
+}

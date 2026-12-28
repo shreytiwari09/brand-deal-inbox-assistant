@@ -1,0 +1,121 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-04",
+    "input_tokens": 1277,
+    "output_tokens": 767,
+    "thinking_tokens": 0,
+    "seconds": 3.55
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email contains a clear offer from Pixelon for a YouTube integration promoting the Pixelon 9 with a specified fee and delivery timeline.",
+    "reason_quote": "Pixelon would like a 60-90 second integration in one of your YouTube videos featuring the new Pixelon 9 smartphone. We can offer USD 1,200.",
+    "deals": [
+      {
+        "brand": {
+          "value": "Pixelon",
+          "quote": "Pixelon",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "Pixelon",
+          "quote": "Pixelon",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Riya",
+          "quote": "Riya",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "Pixelon 9",
+          "quote": "Pixelon 9",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "YouTube",
+          "quote": "YouTube",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "youtube_integration",
+            "count": 1,
+            "quote": "a 60-90 second integration in one of your YouTube videos",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 1200.0,
+          "currency": "USD",
+          "basis": "total",
+          "quote": "USD 1,200",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": "2026-12-10",
+          "quote": "10 December",
+          "status": "stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_months": null,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "yes",
+        "rule_hits": [],
+        "exclusivity_hits": [
+          {
+            "index": 0,
+            "quote": "Pixelon 9 smartphone",
+            "check_this": false
+          }
+        ]
+      }
+    ],
+    "suspicions": []
+  }
+}

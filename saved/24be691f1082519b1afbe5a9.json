@@ -1,0 +1,28 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "E-14",
+    "input_tokens": 1267,
+    "output_tokens": 157,
+    "thinking_tokens": 0,
+    "seconds": 1.51
+  },
+  "answer": {
+    "suggested_category": "scam_or_phishing",
+    "reason": "The email attempts to frighten the creator into logging into an external site by claiming their channel will be suspended.",
+    "reason_quote": "Verify your account now at http://youtube-copyright-centre.net/verify to avoid termination.",
+    "deals": [],
+    "suspicions": [
+      {
+        "kind": "outside_login",
+        "quote": "Verify your account now at http://youtube-copyright-centre.net/verify to avoid termination.",
+        "check_this": false
+      },
+      {
+        "kind": "pressure",
+        "quote": "will be suspended in 24 hours.",
+        "check_this": false
+      }
+    ]
+  }
+}

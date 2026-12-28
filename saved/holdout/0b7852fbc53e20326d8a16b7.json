@@ -1,0 +1,115 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "usage": {
+    "label": "T-06",
+    "input_tokens": 1283,
+    "output_tokens": 753,
+    "thinking_tokens": 0,
+    "seconds": 5.23
+  },
+  "answer": {
+    "suggested_category": "deal_offer",
+    "reason": "The email offers a clear paid sponsorship deal with specific deliverables, fee, and usage rights.",
+    "reason_quote": "Hi Riya, we'd like 1 Instagram reel for our 2027 planner by 28 November. We'll pay INR 42,000, with 3 months of paid-ad use.",
+    "deals": [
+      {
+        "brand": {
+          "value": "Paperfinch",
+          "quote": "Paperfinch",
+          "status": "stated",
+          "check_this": false
+        },
+        "sender_org": {
+          "value": "Paperfinch",
+          "quote": "Paperfinch",
+          "status": "stated",
+          "check_this": false
+        },
+        "contact": {
+          "value": "Isha",
+          "quote": "Isha",
+          "status": "stated",
+          "check_this": false
+        },
+        "campaign": {
+          "value": "2027 planner launch",
+          "quote": "2027 planner launch",
+          "status": "stated",
+          "check_this": false
+        },
+        "product": {
+          "value": "2027 planner",
+          "quote": "2027 planner",
+          "status": "stated",
+          "check_this": false
+        },
+        "platform": {
+          "value": "Instagram",
+          "quote": "Instagram reel",
+          "status": "stated",
+          "check_this": false
+        },
+        "deliverables": [
+          {
+            "format": "instagram_reel",
+            "count": 1,
+            "quote": "1 Instagram reel",
+            "check_this": false
+          }
+        ],
+        "deliverables_change": "full",
+        "fee": {
+          "amount": 42000.0,
+          "currency": "INR",
+          "basis": "total",
+          "quote": "INR 42,000",
+          "status": "stated",
+          "check_this": false
+        },
+        "payment_type": "cash",
+        "reply_by": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "deliver_by": {
+          "value": "2026-11-28",
+          "quote": "28 November",
+          "status": "stated",
+          "check_this": false
+        },
+        "post_on": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "usage_rights": {
+          "value": "paid-ad use",
+          "quote": "paid-ad use",
+          "status": "stated",
+          "check_this": false
+        },
+        "usage_months": 3.0,
+        "usage_perpetual": false,
+        "exclusivity_asked": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "payment_terms": {
+          "value": null,
+          "quote": null,
+          "status": "not_stated",
+          "check_this": false
+        },
+        "niche_fit": "yes",
+        "rule_hits": [],
+        "exclusivity_hits": []
+      }
+    ],
+    "suspicions": []
+  }
+}
